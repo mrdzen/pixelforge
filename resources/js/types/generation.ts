@@ -18,16 +18,25 @@ export type GenerationEstimate = {
     min: Amount;
 };
 
-// Phase 2 subset of the history card; Phase 4 completes it (GenerationResource).
+// One history card; mirrors App\Http\Resources\GenerationResource.
 export type GenerationListItem = {
     id: string;
     status: GenerationStatus;
+    // Why a queued generation is waiting; null for any other status.
+    statusDetail: string | null;
     prompt: string;
     size: string;
     quality: string;
+    referenceImages: string[];
     estimatedCost: Amount;
+    // Null until final; '$0.0000' when failed.
+    actualCost: Amount | null;
+    // Null unless succeeded and not expired.
+    imageUrl: string | null;
+    imageExpired: boolean;
     errorMessage: string | null;
     createdAt: string;
+    completedAt: string | null;
 };
 
 // The parts of Laravel's paginator JSON the pages use.

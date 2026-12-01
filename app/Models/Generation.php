@@ -121,6 +121,23 @@ class Generation extends Model
         $query->unfinished()->whereNotNull('provider_id');
     }
 
+    /**
+     * Queued, not accepted by Pixelforge, and not confirming: still to be sent. A
+     * confirming generation is never sent again.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWaitingToSubmit(Builder $query): void
+    {
+        $query->where('status', GenerationStatus::Queued)->whereNull('provider_id')->whereNull('confirming_since');
+    }
+
+    /** Every Pixelforge slot of the account is taken by one of our accepted, unfinished generations. */
+    public static function providerSlotsAreFull(): bool
+    {
+        return self::query()->inFlightAtProvider()->count() >= (int) config('pixelforge.submit.provider_slots');
+    }
+
     public function isConfirming(): bool
     {
         return $this->confirming_since !== null;
@@ -129,6 +146,12 @@ class Generation extends Model
     public function estimatedCharge(): Money
     {
         return Money::ofNano($this->estimated_charge_nano);
+    }
+
+    /** What the user was charged: set once the generation is final, zero when it failed. */
+    public function charge(): ?Money
+    {
+        return $this->charge_nano === null ? null : Money::ofNano($this->charge_nano);
     }
 
     /** The create request, built only from stored columns so every retry sends the same body. */

@@ -72,7 +72,7 @@ class SubmitGeneration implements ShouldQueue
         }
 
         // Slot gate: do not call Pixelforge while all of the account's slots are ours.
-        if (Generation::query()->inFlightAtProvider()->count() >= (int) config('pixelforge.submit.provider_slots')) {
+        if (Generation::providerSlotsAreFull()) {
             $this->pauseOrGiveUp($generation, (int) config('pixelforge.submit.slot_wait_seconds'), $deadline, $giveUp);
 
             return;

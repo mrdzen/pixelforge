@@ -3,7 +3,6 @@
 namespace App\Actions\Generation;
 
 use App\Enums\FailureReason;
-use App\Enums\GenerationStatus;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Services\Pixelforge\Data\ProviderGeneration;
@@ -132,9 +131,7 @@ class ReconcileGenerations
         $limit = SubmitGeneration::retryWindowSeconds() + (int) config('pixelforge.reconcile.lost_job_grace_seconds');
 
         Generation::query()
-            ->where('status', GenerationStatus::Queued)
-            ->whereNull('provider_id')
-            ->whereNull('confirming_since')
+            ->waitingToSubmit()
             ->where('created_at', '<', now()->subSeconds($limit))
             ->eachById(function (Generation $generation): void {
                 try {

@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Generation;
 use App\Actions\Generation\CreateGeneration;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
-use App\Enums\GenerationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Generation\EstimateGenerationRequest;
 use App\Http\Requests\Generation\StoreGenerationRequest;
+use App\Http\Resources\GenerationResource;
 use App\Models\Generation;
 use App\Services\Pixelforge\PricingCache;
 use App\Services\Pixelforge\PricingCalculator;
+use App\Support\GenerationQueue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,29 +22,25 @@ use Inertia\Response;
 class GenerationController extends Controller
 {
     /**
-     * Minimal history so the redirect after submitting lands somewhere; the full
-     * page (status detail, polling, images) arrives in Phase 4.
+     * The user's history, newest first. The page polls `generations` and `hasActive`
+     * with partial reloads while anything is unfinished.
      */
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Generation::class);
 
-        $generations = $request->user()->generations()
+        $user = $request->user();
+        $queue = new GenerationQueue;
+
+        $generations = $user->generations()
             ->latest('id')
             ->paginate(20)
-            ->through(fn (Generation $generation) => [
-                'id' => $generation->uuid,
-                'status' => $generation->status->value,
-                'prompt' => $generation->prompt,
-                'size' => $generation->size->value,
-                'quality' => $generation->quality->value,
-                'estimatedCost' => $generation->estimatedCharge()->toAmount(roundUp: true),
-                'errorMessage' => $generation->status === GenerationStatus::Failed ? $generation->error_message : null,
-                'createdAt' => $generation->created_at->toIso8601String(),
-            ]);
+            ->withQueryString()
+            ->through(fn (Generation $generation) => (new GenerationResource($generation, $queue))->resolve($request));
 
         return Inertia::render('generations/Index', [
             'generations' => $generations,
+            'hasActive' => $user->generations()->unfinished()->exists(),
         ]);
     }
 

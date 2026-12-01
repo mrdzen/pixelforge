@@ -1,6 +1,6 @@
 # Image Generation with Exact Per-Generation Billing
 
-> **Status**: approved 2026-12-01 — Phases 1–3 implemented; Phase 4 next.
+> **Status**: approved 2026-12-01 — Phases 1–4 implemented; Phase 5 next.
 >
 > **Sources**: assessment brief (`https://pixelforge.promptedit.dev/assessment`), Pixelforge API reference (`https://pixelforge.promptedit.dev/docs`, read 2026-12-01).
 
@@ -308,7 +308,7 @@ No provider ids, rates, token counts, provider cost, or markup reach this page.
 | 3 or more generations (all users) are accepted and unfinished | "Waiting for a free slot — about N ahead of you" (the line ends at "slot" when N is 0) |
 | otherwise | "Sending to Pixelforge…" |
 
-N is the number of `queued` generations without a `provider_id`, across all users, with a smaller `id`. It is an approximation and is worded as one: retry pauses differ per job, so the order in which waiting generations get a slot is not strictly first-in-first-out. The slot count and the waiting ids are each read once per page render, not once per card.
+N is the number of `queued` generations without a `provider_id` and not confirming, across all users, with a smaller `id` (a confirming generation is never sent again, so it never takes a slot). It is an approximation and is worded as one: retry pauses differ per job, so the order in which waiting generations get a slot is not strictly first-in-first-out. The slot count and the waiting ids are each read once per page render, not once per card.
 
 ### Page `admin/report/Index` props
 
@@ -646,3 +646,19 @@ Two independent reviews (Laravel practice; elegance, duplication, dead code). Ap
   - Simplifications: a `Bill` value object; reconcile passes are private; `SubmitGeneration::retryWindowSeconds()` is the single source for the job window; slack values moved to config (`clock_skew_seconds`, `lost_job_grace_seconds`); a `GenerationFactory::succeeded()` state; shared `EXAMPLE_PROVIDER_COST` / `EXAMPLE_CHARGE` test constants and `FailureReason::Busy->message()` instead of copied strings.
   - New tests cover these, including Postgres-only behavior (non-uuid metadata, long message), and run green on SQLite and Postgres (365 each).
 - Tests run on Postgres only (decided by the user 2026-12-01): `phpunit.xml` points at the Sail `pgsql` service and the `testing` database, the suite runs with `vendor/bin/sail artisan test` (`composer test` calls it), and SQLite is no longer supported. `composer test:pgsql` is gone; the CHECK constraints in the migrations and `DatabaseConstraintsTest` are no longer conditional on the driver. AGENTS.md, the testing/backend/smoke guides, `review-gate`, `check-and-commit`, and the README were updated. `.env.example` now holds the Sail Postgres settings (approved), and PHPStan runs with `--memory-limit=512M` (approved): a run with a cold cache crashed at PHP's default 128M.
+
+### Phase 4 implemented — 2026-12-01
+- `GenerationResource` shapes each history card exactly as the `generations/Index` contract: `statusDetail`, `referenceImages`, `actualCost` (null until final, `$0.0000` when failed), `imageUrl` (null unless succeeded and not expired), `imageExpired`, `errorMessage` (only when failed — a confirming generation's kept reason stays hidden), `completedAt`. No provider ids, rates, tokens, provider cost, or markup.
+- `statusDetail` follows the five rules in order. `App\Support\GenerationQueue` reads the slot count and the ids of waiting generations at most once per render, and only when a card needs them; `Generation::providerSlotsAreFull()` is now shared with `SubmitGeneration`'s slot gate.
+- `hasActive` covers all of the user's generations, not only the current page; the list paginates with `withQueryString()`.
+- The page renders each card with a new `GenerationCard` component: image (opens the full image in a new tab), skeleton while in flight, "Image expired" / "No image" placeholder (the latter, for failed generations, is beyond the UI/UX section; accepted by the user 2026-12-01), status badge with the detail line, "Estimated up to", then "Charged" or "Not charged". It polls `generations` and `hasActive` every 2 seconds with `usePoll` while `hasActive` is true and stops otherwise.
+- Smoke-tested in Sail against the real API: a `[slow]` generation moved from "Sending to Pixelforge…" to "Queued at Pixelforge" without a reload, then to `succeeded` with its image and "Charged $0.0693" once `pixelforge:reconcile` polled it; polling stopped afterwards (no requests in 7 s); an image URL set to expired by hand shows the "Image expired" placeholder; `app:audit-ledger` consistent.
+- Queue position excludes confirming generations (decided by the user 2026-12-01): the job never sends them again and reconcile pass 2 settles them, so counting them overstated N. The `statusDetail` section now says so.
+- Review fixes (two review passes, Laravel and simplification; applied with the user's approval):
+  - A failed image load switches the card to the "Image expired" placeholder, so a URL that expires while the page is open (polling has stopped by then) or arrives without an expiry never shows as a broken image. The card also shows when the generation finished.
+  - Polling uses `mode: 'rest'`: the next reload starts 2 seconds after the previous answer, so slow reloads never stack.
+  - `imageUrl` is sent only when it is `https://`; a provider value can never become a `javascript:` link.
+  - `actualCost` is `$0` only for a failed generation; a succeeded one shows its charge (`Generation::charge()`), and a missing charge stays `null` instead of a made-up `$0`.
+  - `Generation::waitingToSubmit()` scope (queued, no provider id, not confirming) is shared by the queue position and reconcile pass 3; the waiting ids are plucked without building models.
+  - The Phase 2 history tests left in `StoreGenerationTest` were removed (covered by `GenerationIndexTest`); the query-count test compares 1 card with 5 instead of matching SQL text; expiry tests freeze time and cover the boundary.
+  - Tests: `Generation/GenerationIndexTest` (26 cases).

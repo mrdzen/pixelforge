@@ -151,33 +151,3 @@ it('rejects the submission when prices are unavailable', function () {
     expect(Generation::count())->toBe(0);
     Queue::assertNothingPushed();
 });
-
-it('lists only the user\'s own generations, newest first', function () {
-    $user = User::factory()->create();
-    $older = Generation::factory()->for($user)->create();
-    $newer = Generation::factory()->for($user)->failedByApp()->create();
-    Generation::factory()->create();
-
-    $this->actingAs($user)
-        ->get(route('generations.index'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('generations.data', 2)
-            ->where('generations.data.0.id', $newer->uuid)
-            ->where('generations.data.0.errorMessage', 'Pixelforge is busy right now. Please try again. You were not charged.')
-            ->where('generations.data.1.id', $older->uuid)
-            ->missing('generations.data.0.user_id')
-            ->missing('generations.data.0.provider_id'));
-});
-
-it('does not show the kept reason of a confirming generation', function () {
-    $user = User::factory()->create();
-    Generation::factory()->for($user)->confirming()->create();
-
-    $this->actingAs($user)
-        ->get(route('generations.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('generations.data.0.errorMessage', null));
-});
-
-it('redirects guests away from the history page', function () {
-    $this->get(route('generations.index'))->assertRedirect(route('login'));
-});

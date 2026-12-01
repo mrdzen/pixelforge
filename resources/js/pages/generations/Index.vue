@@ -1,21 +1,37 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePoll } from '@inertiajs/vue3';
+import { watch } from 'vue';
+import GenerationCard from '@/components/GenerationCard.vue';
 import Heading from '@/components/Heading.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { create, index } from '@/routes/generations';
 import type { GenerationListItem, Paginated } from '@/types';
 
-// Minimal history for Phase 2; status detail, images, and live updates arrive in Phase 4.
 defineOptions({
     layout: {
         breadcrumbs: [{ title: 'History', href: index() }],
     },
 });
 
-defineProps<{
+const props = defineProps<{
     generations: Paginated<GenerationListItem>;
+    hasActive: boolean;
 }>();
+
+// While anything is unfinished, refresh the cards 2 seconds after each answer
+// ('rest' never stacks requests when a reload is slow); the server decides when
+// to stop by returning hasActive: false.
+const { start, stop } = usePoll(
+    2000,
+    { only: ['generations', 'hasActive'] },
+    { autoStart: false, mode: 'rest' },
+);
+
+watch(
+    () => props.hasActive,
+    (active) => (active ? start() : stop()),
+    { immediate: true },
+);
 </script>
 
 <template>
@@ -35,40 +51,11 @@ defineProps<{
         </div>
 
         <ul v-else class="space-y-3">
-            <li
+            <GenerationCard
                 v-for="generation in generations.data"
                 :key="generation.id"
-                class="space-y-2 rounded-lg border p-4"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <Badge
-                        :variant="
-                            generation.status === 'failed'
-                                ? 'destructive'
-                                : 'secondary'
-                        "
-                        class="capitalize"
-                    >
-                        {{ generation.status }}
-                    </Badge>
-                    <span class="text-xs text-muted-foreground">
-                        {{ generation.size }} · {{ generation.quality }}
-                    </span>
-                </div>
-                <p class="text-sm">{{ generation.prompt }}</p>
-                <p class="text-xs text-muted-foreground">
-                    Estimated up to
-                    <span :title="`$${generation.estimatedCost.exact}`">{{
-                        generation.estimatedCost.formatted
-                    }}</span>
-                </p>
-                <p
-                    v-if="generation.errorMessage"
-                    class="text-sm text-red-600 dark:text-red-500"
-                >
-                    {{ generation.errorMessage }}
-                </p>
-            </li>
+                :generation="generation"
+            />
         </ul>
 
         <nav
