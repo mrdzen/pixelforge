@@ -38,7 +38,7 @@ jobs:
       DB_PASSWORD: password
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -54,7 +54,7 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
@@ -67,7 +67,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          php artisan test --coverage --min=90 | tee coverage.txt
+          php artisan test --coverage --min=90 --colors=never | tee coverage.txt
 
       - name: Coverage summary
         if: always()
