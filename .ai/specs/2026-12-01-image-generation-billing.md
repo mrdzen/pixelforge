@@ -1,6 +1,6 @@
 # Image Generation with Exact Per-Generation Billing
 
-> **Status**: approved 2026-12-01 — Phases 1–4 implemented; Phase 5 next.
+> **Status**: approved 2026-12-01 — Phases 1–5 implemented; Phase 6 next.
 >
 > **Sources**: assessment brief (`https://pixelforge.promptedit.dev/assessment`), Pixelforge API reference (`https://pixelforge.promptedit.dev/docs`, read 2026-12-01).
 
@@ -662,3 +662,9 @@ Two independent reviews (Laravel practice; elegance, duplication, dead code). Ap
   - `Generation::waitingToSubmit()` scope (queued, no provider id, not confirming) is shared by the queue position and reconcile pass 3; the waiting ids are plucked without building models.
   - The Phase 2 history tests left in `StoreGenerationTest` were removed (covered by `GenerationIndexTest`); the query-count test compares 1 card with 5 instead of matching SQL text; expiry tests freeze time and cover the boundary.
   - Tests: `Generation/GenerationIndexTest` (26 cases).
+
+### Phase 5 deployed — 2026-12-01
+- Laravel Cloud, environment `production` (US East), deployed from `main` (`https://pixelforge-production-fmuiu5.laravel.cloud`): Serverless Postgres 19, no cache or WebSockets resource; app cluster with scale to zero off, scheduler on, one background process `php artisan queue:work --tries=0 --timeout=60`; custom variables `QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER` (all `database`), `APP_DEBUG=false`, and the three `PIXELFORGE_*` entries (set by the user); deploy commands `php artisan migrate --force` and `php artisan pixelforge:refresh-pricing`. The user chose to fast-forward `main` to the feature branch and deploy `main`.
+- The first build failed: the starter kit's `package-lock.json` lacked `react` (a dependency of the optional `@laravel/multiplex`), and the npm on Laravel Cloud (11.20) refuses an out-of-sync lock file. The lock file was regenerated with that npm version; only the `react` entry was added.
+- Smoke-tested in production with the real API and webhooks: `[succeed]` settled by webhook in 11 s (charged `$0.082575000`), `[duplicate]` succeeded once (`$0.059037500`), `[slow]` succeeded after ~85 s (`$0.062546875`), `[fail]` failed with Pixelforge's message, `[blocked]` failed at once ("Pixelforge rejected this prompt."), `[overloaded]` failed as busy after the retries; every charge below its estimate; the history page updated live and stopped polling when nothing was unfinished.
+- CI (requested by the user 2026-12-01): `.github/workflows/tests.yml` runs Pest on a Postgres 18 service with pcov coverage on pull requests and pushes to `main`; it builds the assets first (pages render through the Vite manifest) and fails below 90% line coverage (96.2% at the time).

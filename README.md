@@ -66,6 +66,8 @@ vendor/bin/sail up -d
 vendor/bin/sail artisan test   # or `composer test` for lint + PHPStan + tests
 ```
 
+On GitHub, the `Tests` workflow (`.github/workflows/tests.yml`) runs the suite on Postgres with coverage for every pull request and push to `main`, and fails below 90% line coverage. The coverage table is in the run's summary.
+
 ## Laravel Boost (optional)
 
 To use the Laravel Boost MCP server, install Laravel Boost, then add the `laravel-boost` entry from `.mcp.json.example` to your `.mcp.json` (git-ignored). With no `.mcp.json` yet, copy the whole example:
