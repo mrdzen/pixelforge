@@ -1,0 +1,3 @@
+[mcp_servers.codex]
+command = "node"
+args = [".ai/scripts/codex-mcp-server.mjs"]

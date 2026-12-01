@@ -1,0 +1,16 @@
+{
+  "$schema": "./tiers.schema.json",
+  "default": ["core"],
+  "tiers": {
+    "core": {
+      "description": "Daily-driver skills installed by default.",
+      "skills": [
+        "review-gate",
+        "check-and-commit",
+        "spec-writing",
+        "create-agents-md",
+        "skill-creator"
+      ]
+    }
+  }
+}
