@@ -2,8 +2,6 @@
 
 Build PixelForge as a Laravel monolith with a Vue 3 frontend served through Inertia: the server owns routing, validation, and authorization; Vue pages render props and submit forms.
 
-> **Harness status (2026-12-01):** the Laravel app is not scaffolded yet. Rules and commands marked `TODO(scaffold)` assume the official Laravel Vue starter kit (TypeScript, Tailwind, Pest, Pint, ESLint). Confirm or correct each one after scaffolding (`grep -rn "TODO(scaffold)" AGENTS.md .ai`), then delete this note.
-
 ## Always
 
 - Match the task against the Task Router below before research or coding; read **every** matching guide.
@@ -37,19 +35,20 @@ Build PixelForge as a Laravel monolith with a Vue 3 frontend served through Iner
 - Never fetch page data or submit forms with raw `axios`/`fetch` in Vue pages.
 - Never render untrusted content with `v-html`.
 - Never interpolate user input into raw SQL.
-- Never edit `vendor/`, `node_modules/`, `public/build/`, or generated route/type files by hand.
+- Never edit `vendor/`, `node_modules/`, `public/build/`, or generated route/type files by hand (Wayfinder output: `resources/js/actions/`, `resources/js/routes/`, `resources/js/wayfinder/`).
 - Never commit `.env`, credentials, tokens, or private keys.
 - Never skip, delete, or weaken a failing test to get a green run.
 
 ## Validation Commands
 
-Choose the smallest relevant set for the change. `TODO(scaffold)`: confirm script names against `composer.json` / `package.json`.
+Choose the smallest relevant set for the change. `composer ci:check` runs them all except the build.
 
 ```bash
 vendor/bin/pint --dirty        # PHP code style on changed files
-php artisan test               # PHP unit + feature tests
-npm run lint                   # ESLint
-npx vue-tsc --noEmit           # TypeScript / Vue type check
+vendor/bin/phpstan analyse     # PHP static analysis (Larastan, level 7)
+php artisan test               # PHP unit + feature tests (Pest)
+npm run check                  # Vite+ check: oxlint + formatting (`npm run check:fix` fixes)
+npm run types:check            # TypeScript / Vue type check (vue-tsc)
 npm run build                  # Vite production build
 ```
 
@@ -71,8 +70,6 @@ A single task often matches several rows — read all of them before starting.
 | Adding or changing a skill, skill tiers, install script | `.ai/skills/skill-creator/SKILL.md` + `.ai/skills/README.md` |
 
 ## Conventions — Where Code Goes
-
-`TODO(scaffold)`: align directory casing with the generated app.
 
 | When you add | Put it in |
 |--------------|-----------|

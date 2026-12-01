@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: Merge-readiness gate for PixelForge (Laravel + Vue + Inertia). Runs the mandatory verification gate (Pint, ESLint, vue-tsc, PHP tests, Vite build) and checks the diff against the project checklist for security, architecture, conventions, and test coverage, ending in an Approve / Request changes verdict. Use as the self-review step before declaring work "done", or when asked "is this ready to merge / ship?", "run the review gate", or "does this pass the gate?". Not for general bug-hunting review of a diff or PR — use /code-review for that.
+description: Merge-readiness gate for PixelForge (Laravel + Vue + Inertia). Runs the mandatory verification gate (Pint, PHPStan, Vite+ check, vue-tsc, PHP tests, Vite build) and checks the diff against the project checklist for security, architecture, conventions, and test coverage, ending in an Approve / Request changes verdict. Use as the self-review step before declaring work "done", or when asked "is this ready to merge / ship?", "run the review gate", or "does this pass the gate?". Not for general bug-hunting review of a diff or PR — use /code-review for that.
 ---
 
 # Review Gate
@@ -20,19 +20,20 @@ Review changes against the rules in `AGENTS.md` and `.ai/docs/`, run the verific
 
 ## Verification Gate (MANDATORY)
 
-Never say "ready to merge", "done", or "CI will pass" without running these and seeing them pass. `TODO(scaffold)`: align with the real `composer.json` / `package.json` scripts and the CI workflow once they exist.
+Never say "ready to merge", "done", or "CI will pass" without running these and seeing them pass.
 
 | # | Command | Checks | If it fails |
 |---|---------|--------|-------------|
 | 1 | `vendor/bin/pint --test` | PHP code style | Run `vendor/bin/pint --dirty`, re-check |
-| 2 | `npm run lint` | ESLint | Fix the reported issues |
-| 3 | `npx vue-tsc --noEmit` | TypeScript / Vue types | Fix types; do not add `any` or `@ts-ignore` |
-| 4 | `php artisan test` | PHP unit + feature tests | Fix the code or the test; never skip |
-| 5 | `npm run build` | Vite production build | Fix build errors |
+| 2 | `vendor/bin/phpstan analyse` | PHP static analysis (Larastan, level 7) | Fix the types; do not add a baseline or ignore |
+| 3 | `npm run check` | Vite+ check: oxlint + formatting | Run `npm run check:fix`, fix the rest |
+| 4 | `npm run types:check` | TypeScript / Vue types | Fix types; do not add `any` or `@ts-ignore` |
+| 5 | `php artisan test` | PHP unit + feature tests | Fix the code or the test; never skip |
+| 6 | `npm run build` | Vite production build | Fix build errors |
 
 Rules:
 
-- Run 1–3 in parallel, then 4 and 5.
+- Run 1–4 in parallel, then 5 and 6.
 - **Every failure is a finding** — "pre-existing", "flaky", and "not my code" are not reasons to ignore it. Fix it or report it as a blocker.
 - **Evidence required** — the report must show the actual PASS/FAIL of each gate. If a gate could not run (tool missing, app not bootable), report `NOT RUN` with the reason; never report it as passing.
 
@@ -75,8 +76,9 @@ Rules:
 | Gate | Status | Notes |
 |------|--------|-------|
 | `vendor/bin/pint --test` | PASS/FAIL/NOT RUN | |
-| `npm run lint` | PASS/FAIL/NOT RUN | |
-| `npx vue-tsc --noEmit` | PASS/FAIL/NOT RUN | |
+| `vendor/bin/phpstan analyse` | PASS/FAIL/NOT RUN | |
+| `npm run check` | PASS/FAIL/NOT RUN | |
+| `npm run types:check` | PASS/FAIL/NOT RUN | |
 | `php artisan test` | PASS/FAIL/NOT RUN | |
 | `npm run build` | PASS/FAIL/NOT RUN | |
 

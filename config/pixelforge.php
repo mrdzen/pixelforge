@@ -1,0 +1,58 @@
+<?php
+
+/*
+| Business and timing rules for Pixelforge image generation.
+| Credentials and the base URL live in config/services.php ('pixelforge').
+*/
+
+return [
+
+    // Our markup on the provider cost, in basis points (2500 = 25%).
+    'markup_bps' => 2500,
+
+    'http' => [
+        // Seconds. They nest inside the job timeout, which nests inside the
+        // queue's retry_after (90 s), so a hung call ends inside the job.
+        'connect_timeout' => 5,
+        'timeout' => 15,
+    ],
+
+    'submit' => [
+        // Seconds the SubmitGeneration job may run before it is killed.
+        'job_timeout' => 30,
+        // A generation not accepted this many seconds after creation is given up.
+        'deadline_seconds' => 180,
+        // Extra time after the deadline for the job's retryUntil.
+        'retry_until_margin_seconds' => 60,
+        // Transient errors (429 rate limit, 503, 5xx, timeouts) retried after the first call.
+        'max_transient_retries' => 3,
+        // Pixelforge runs at most this many generations at once per account.
+        'provider_slots' => 3,
+        // Pause when all our slots are busy, in seconds.
+        'slot_wait_seconds' => 5,
+        // Growing pause for concurrency_limit_exceeded: base doubled each time, capped.
+        'concurrency_backoff_base_seconds' => 5,
+        'concurrency_backoff_max_seconds' => 60,
+    ],
+
+    // Unfinished generations a single user may have at once.
+    'user_active_limit' => 3,
+
+    'pricing' => [
+        'cache_key' => 'pixelforge.pricing',
+        // Older copies are treated as missing: the price is unavailable.
+        'max_age_seconds' => 600,
+    ],
+
+    'reconcile' => [
+        // Accepted generations not updated for this long are polled.
+        'poll_after_seconds' => 120,
+        'poll_batch' => 20,
+        // A scan must start this long after the last create call to prove absence.
+        'scan_grace_seconds' => 60,
+        'list_page_size' => 100,
+        // Confirming longer than this is logged as critical on every run.
+        'confirming_alert_seconds' => 900,
+    ],
+
+];

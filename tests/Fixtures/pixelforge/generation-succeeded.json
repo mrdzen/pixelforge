@@ -1,0 +1,29 @@
+{
+    "id": "gen_01JD8X4Q2W",
+    "object": "generation",
+    "status": "succeeded",
+    "prompt": "A lighthouse at dawn, watercolor",
+    "size": "1024x1024",
+    "quality": "medium",
+    "reference_images": [],
+    "metadata": { "generation_id": "9b2f7c1e-3d4a-4f6b-8c9d-0e1f2a3b4c5d" },
+    "image_url": "https://pixelforge.promptedit.dev/images/gen_01JD8X4Q2W.png?sig=abc",
+    "image_url_expires_at": "2026-11-05T14:03:41Z",
+    "usage": {
+        "input_text_tokens": 9,
+        "input_image_tokens": 0,
+        "output_tokens": 1100,
+        "reasoning_tokens": 640,
+        "total_tokens": 1749
+    },
+    "rates": {
+        "input_text_tokens": "5.00",
+        "input_image_tokens": "10.00",
+        "output_tokens": "40.00",
+        "reasoning_tokens": "12.50"
+    },
+    "error": null,
+    "created_at": "2026-11-04T14:03:11Z",
+    "started_at": "2026-11-04T14:03:14Z",
+    "completed_at": "2026-11-04T14:03:41Z"
+}

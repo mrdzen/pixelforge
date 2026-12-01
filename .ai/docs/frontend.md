@@ -8,12 +8,12 @@ Use this guide for anything under `resources/js/` and `resources/css/`.
 2. **MUST mirror the server Resource in a TypeScript type** under `resources/js/types/` and reuse it across pages.
 3. **MUST navigate with `<Link>` or `router.visit()`** — a plain `<a href>` to an internal page causes a full reload.
 4. **MUST submit mutations with `useForm`** (`form.post/put/patch/delete`), render `form.errors.<field>` next to each field, and disable submit while `form.processing`.
-5. **MUST build URLs with the generated route helpers** — `TODO(scaffold)`: Wayfinder imports or Ziggy `route()`, whichever the app ships.
+5. **MUST build URLs with the generated route helpers** — Wayfinder: import from `@/routes/...` or `@/actions/...`; never hard-code a path.
 6. **MUST set `<Head title="...">` on every page.**
 7. **MUST follow the layout pattern the scaffold uses** (layout component in the template, or `defineOptions({ layout })`) — do not mix both.
 8. **MUST treat the server as the source of truth** — keep only UI state (open/closed, active tab, draft input) in `ref`/`reactive`; refresh data with `router.reload({ only: [...] })`.
 9. **MUST read shared data through a typed `usePage()`**; extract repeated access into a composable.
-10. **MUST reuse primitives from `resources/js/components/ui/`** before creating a new component — `TODO(scaffold)`: shadcn-vue if the starter kit is used.
+10. **MUST reuse primitives from `resources/js/components/ui/`** before creating a new component (shadcn-vue on reka-ui).
 11. **MUST style with Tailwind utilities and theme tokens**, not hard-coded hex colors or inline styles.
 12. **MUST keep UI accessible** — a `<label>` for every input, `aria-label` on icon-only buttons, visible focus states.
 
@@ -35,8 +35,8 @@ Use this guide for anything under `resources/js/` and `resources/css/`.
 ## Validation Commands
 
 ```bash
-npm run lint
-npx vue-tsc --noEmit
+npm run check
+npm run types:check
 npm run build
 ```
 

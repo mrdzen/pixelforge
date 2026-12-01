@@ -1,6 +1,6 @@
 ---
 name: check-and-commit
-description: Verify the PixelForge branch end to end (Pint, ESLint, vue-tsc, PHP tests, Vite build), fix straightforward failures, and commit only when every gate is green. Use when the user asks to check the branch, make CI-style verification pass, or "check and commit" / "verify and commit" / "commit if green".
+description: Verify the PixelForge branch end to end (Pint, PHPStan, Vite+ check, vue-tsc, PHP tests, Vite build), fix straightforward failures, and commit only when every gate is green. Use when the user asks to check the branch, make CI-style verification pass, or "check and commit" / "verify and commit" / "commit if green".
 ---
 
 # Check And Commit
@@ -17,14 +17,13 @@ Verify the working tree with the same gates as the `review-gate` skill and commi
 
 ### 2. Run the gates
 
-`TODO(scaffold)`: align with the real project scripts.
-
 Run in parallel:
 
 ```bash
 vendor/bin/pint --test
-npm run lint
-npx vue-tsc --noEmit
+vendor/bin/phpstan analyse
+npm run check
+npm run types:check
 ```
 
 Then:
@@ -36,7 +35,7 @@ npm run build
 
 ### 3. Fix failures
 
-- Style: run `vendor/bin/pint --dirty`; apply ESLint auto-fixes only to changed files.
+- Style: run `vendor/bin/pint --dirty`; run `npm run check:fix` and keep only the fixes in changed files.
 - Types and tests: fix the root cause. Never add `any`, `@ts-ignore`, `->skip()`, or delete a test.
 - Re-run the failed gate after each fix, then re-run every gate once at the end.
 - If a failure is unrelated to the current change and fixing it would expand scope materially, stop and report the blocker — do not commit.

@@ -1,6 +1,6 @@
 # PixelForge
 
-Laravel monolith with a Vue 3 frontend served through Inertia. The application is not scaffolded yet; this repository currently holds the AI agent harness (rules, guides, and skills for Claude Code and Codex).
+Laravel monolith with a Vue 3 frontend served through Inertia. Built on the official Laravel Vue starter kit (Laravel 13, Inertia, Vue 3, TypeScript, Tailwind 4, shadcn-vue, Wayfinder, Pest). The repository also holds the AI agent harness (rules, guides, and skills for Claude Code and Codex).
 
 ## Harness Setup
 
@@ -50,24 +50,22 @@ sh .ai/scripts/install-skills.sh              # re-link; stale links are removed
 
 Opt-in tiers are installed with `--with <tier>`; see `.ai/skills/README.md` for every option.
 
-## After Scaffolding the Laravel App
+## Running the App
 
-The harness was written before the app exists. Once the Laravel Vue starter kit is in place:
+```bash
+composer setup   # install, .env, key, migrate, build
+composer dev     # server, queue worker, logs, Vite
+```
 
-1. Find every assumption that still needs confirming:
+## Laravel Boost (optional)
 
-   ```bash
-   grep -rn "TODO(scaffold)" AGENTS.md .ai
-   ```
+To use the Laravel Boost MCP server, install Laravel Boost, then add the `laravel-boost` entry from `.mcp.json.example` to your `.mcp.json` (git-ignored). With no `.mcp.json` yet, copy the whole example:
 
-2. Correct each command, script name, and directory against the real `composer.json` and `package.json`, then delete the marker and the "Harness status" note in `AGENTS.md`.
-3. To use the Laravel Boost MCP server, install Laravel Boost, then add the `laravel-boost` entry from `.mcp.json.example` to your `.mcp.json` (git-ignored). With no `.mcp.json` yet, copy the whole example:
+```bash
+cp .mcp.json.example .mcp.json
+```
 
-   ```bash
-   cp .mcp.json.example .mcp.json
-   ```
-
-   Do not run `php artisan boost:install` without checking first: it rewrites `AGENTS.md` and `CLAUDE.md`.
+Do not run `php artisan boost:install` without checking first: it rewrites `AGENTS.md` and `CLAUDE.md`.
 
 ## Working With the Harness
 

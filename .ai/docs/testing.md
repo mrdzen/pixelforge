@@ -1,6 +1,6 @@
 # Testing — Agent Guidelines
 
-Use this guide when writing or fixing tests under `tests/`. `TODO(scaffold)`: confirm Pest vs PHPUnit syntax and whether a JS test runner (Vitest) exists.
+Use this guide when writing or fixing tests under `tests/`. New tests use Pest syntax (`it()` / `test()`, `expect()`); the starter kit's own tests are PHPUnit classes, which Pest also runs. There is no JS test runner.
 
 ## Always
 
