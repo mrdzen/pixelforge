@@ -64,6 +64,7 @@ A single task often matches several rows — read all of them before starting.
 | Planning a feature, writing or reviewing a spec | `.ai/skills/spec-writing/SKILL.md` + `.ai/specs/AGENTS.md` |
 | Cross-validating a spec with Codex (`codex_review_spec`, optional second opinion) | `.ai/skills/spec-writing/references/codex-cross-validation.md` |
 | Gating your own diff before "done"; "is this ready to merge / ship?" | `.ai/skills/review-gate/SKILL.md` |
+| Clicking through the running app after a phase; Sail, queue worker, Pixelforge test prompts, smoke test account | `.ai/docs/smoke-testing.md` |
 | Verifying the branch end to end, then committing | `.ai/skills/check-and-commit/SKILL.md` |
 | Long autonomous run that must be resumable | `.ai/runs/README.md` |
 | Adding or rewriting an `AGENTS.md` or a guide in `.ai/docs/` | `.ai/skills/create-agents-md/SKILL.md` |
@@ -92,6 +93,7 @@ Naming: singular `PascalCase` models, plural `snake_case` tables, `PascalCase.vu
 2. **Spec-first** for non-trivial work; stop at the Open Questions gate until the user answers. Optionally cross-validate the finished spec with Codex before asking for approval.
 3. **Implement in phases**, each leaving the app working and tested.
 4. **Gate**: run the `review-gate` skill on your own diff before saying "done".
-5. **Learn**: record corrections in `.ai/lessons.md`; promote recurring lessons into the relevant guide.
+5. **Smoke-test** the phase in the running app (`.ai/docs/smoke-testing.md`) and include the results in the hand-off.
+6. **Learn**: record corrections in `.ai/lessons.md`; promote recurring lessons into the relevant guide.
 
 Skills live in `.ai/skills/` (source of truth) and are linked into `.claude/skills/` and `.codex/skills/` by `sh .ai/scripts/install-skills.sh`.

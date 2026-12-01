@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ImagePlus, Menu, Search } from '@lucide/vue';
+import { History, ImagePlus, Menu, Search } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
@@ -28,7 +28,10 @@ import {
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { getInitials } from '@/composables/useInitials';
-import { create as createGeneration } from '@/routes/generations';
+import {
+    create as createGeneration,
+    index as generationHistory,
+} from '@/routes/generations';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 type Props = {
@@ -51,6 +54,11 @@ const mainNavItems: NavItem[] = [
         title: 'Generate',
         href: createGeneration(),
         icon: ImagePlus,
+    },
+    {
+        title: 'History',
+        href: generationHistory(),
+        icon: History,
     },
 ];
 </script>

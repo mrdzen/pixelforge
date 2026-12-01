@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Pixelforge\Data\Pricing;
+use App\Services\Pixelforge\PricingCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -13,7 +15,7 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-// Tests that talk to Pixelforge use a fake host and may never reach the network.
+// Tests that may talk to Pixelforge use a fake host and may never reach the network.
 pest()->beforeEach(function () {
     config([
         'services.pixelforge.base_url' => 'https://pixelforge.test/v1',
@@ -21,7 +23,7 @@ pest()->beforeEach(function () {
     ]);
 
     Http::preventStrayRequests();
-})->in('Feature/Pixelforge');
+})->in('Feature/Pixelforge', 'Feature/Generation');
 
 /**
  * A decoded Pixelforge fixture from tests/Fixtures/pixelforge (the API's documented examples).
@@ -35,4 +37,10 @@ function pixelforgeFixture(string $name): array
         true,
         flags: JSON_THROW_ON_ERROR,
     );
+}
+
+/** Store the documented pricing as the current cached copy, as the refresh command would. */
+function cachePixelforgePricing(): void
+{
+    app(PricingCache::class)->put(Pricing::fromArray(pixelforgeFixture('pricing')));
 }

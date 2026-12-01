@@ -24,8 +24,10 @@ return [
         'deadline_seconds' => 180,
         // Extra time after the deadline for the job's retryUntil.
         'retry_until_margin_seconds' => 60,
-        // Transient errors (429 rate limit, 503, 5xx, timeouts) retried after the first call.
+        // Transient errors (429 rate limit, 503, 5xx, timeouts) retried after the first call,
+        // with these pauses (seconds) — never shorter than the provider's Retry-After.
         'max_transient_retries' => 3,
+        'transient_backoff_seconds' => [2, 5, 10],
         // Pixelforge runs at most this many generations at once per account.
         'provider_slots' => 3,
         // Pause when all our slots are busy, in seconds.

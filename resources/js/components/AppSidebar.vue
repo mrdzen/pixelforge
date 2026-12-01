@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ImagePlus } from '@lucide/vue';
+import { History, ImagePlus } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -13,7 +13,10 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { create as createGeneration } from '@/routes/generations';
+import {
+    create as createGeneration,
+    index as generationHistory,
+} from '@/routes/generations';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -21,6 +24,11 @@ const mainNavItems: NavItem[] = [
         title: 'Generate',
         href: createGeneration(),
         icon: ImagePlus,
+    },
+    {
+        title: 'History',
+        href: generationHistory(),
+        icon: History,
     },
 ];
 </script>
