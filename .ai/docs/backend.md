@@ -37,7 +37,7 @@ Use this guide for anything under `app/`, `routes/`, `database/`, and `config/`.
 
 ```bash
 vendor/bin/pint --dirty
-php artisan test --filter=<TestName>
+vendor/bin/sail artisan test --filter=<TestName>
 php artisan route:list --except-vendor
 php artisan migrate --pretend
 ```

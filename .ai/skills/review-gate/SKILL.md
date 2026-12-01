@@ -25,10 +25,10 @@ Never say "ready to merge", "done", or "CI will pass" without running these and 
 | # | Command | Checks | If it fails |
 |---|---------|--------|-------------|
 | 1 | `vendor/bin/pint --test` | PHP code style | Run `vendor/bin/pint --dirty`, re-check |
-| 2 | `vendor/bin/phpstan analyse` | PHP static analysis (Larastan, level 7) | Fix the types; do not add a baseline or ignore |
+| 2 | `vendor/bin/phpstan analyse --memory-limit=512M` | PHP static analysis (Larastan, level 7) | Fix the types; do not add a baseline or ignore |
 | 3 | `npm run check` | Vite+ check: oxlint + formatting | Run `npm run check:fix`, fix the rest |
 | 4 | `npm run types:check` | TypeScript / Vue types | Fix types; do not add `any` or `@ts-ignore` |
-| 5 | `php artisan test` | PHP unit + feature tests | Fix the code or the test; never skip |
+| 5 | `vendor/bin/sail artisan test` | PHP unit + feature tests, on Postgres (needs `vendor/bin/sail up -d`) | Fix the code or the test; never skip |
 | 6 | `npm run build` | Vite production build | Fix build errors |
 
 Rules:
@@ -76,10 +76,10 @@ Rules:
 | Gate | Status | Notes |
 |------|--------|-------|
 | `vendor/bin/pint --test` | PASS/FAIL/NOT RUN | |
-| `vendor/bin/phpstan analyse` | PASS/FAIL/NOT RUN | |
+| `vendor/bin/phpstan analyse --memory-limit=512M` | PASS/FAIL/NOT RUN | |
 | `npm run check` | PASS/FAIL/NOT RUN | |
 | `npm run types:check` | PASS/FAIL/NOT RUN | |
-| `php artisan test` | PASS/FAIL/NOT RUN | |
+| `vendor/bin/sail artisan test` | PASS/FAIL/NOT RUN | |
 | `npm run build` | PASS/FAIL/NOT RUN | |
 
 ## Findings

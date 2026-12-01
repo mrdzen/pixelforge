@@ -92,11 +92,25 @@ class PixelforgeClient
             throw new InvalidProviderData('Generation list has more pages but no next_cursor.');
         }
 
-        return new GenerationPage(
-            $this->mapData($body, ProviderGeneration::fromArray(...), 'Generation list'),
-            $body['has_more'],
-            $body['has_more'] ? $nextCursor : null,
-        );
+        if (! is_array($body['data'] ?? null)) {
+            throw new InvalidProviderData('Generation list has no data array.');
+        }
+
+        // The list covers the whole account, so one odd item (a new status, another
+        // client's data) must not make the page unreadable: it is set aside instead.
+        $generations = [];
+        $unreadable = [];
+
+        foreach ($body['data'] as $item) {
+            try {
+                $generations[] = ProviderGeneration::fromArray(is_array($item) ? $item : throw new InvalidProviderData('Generation list item is not an object.'));
+            } catch (InvalidProviderData $e) {
+                $uuid = is_array($item) ? ($item['metadata']['generation_id'] ?? null) : null;
+                $unreadable[] = ['generationUuid' => is_string($uuid) ? $uuid : null, 'error' => $e->getMessage()];
+            }
+        }
+
+        return new GenerationPage($generations, $body['has_more'], $body['has_more'] ? $nextCursor : null, $unreadable);
     }
 
     /**

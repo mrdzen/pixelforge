@@ -40,9 +40,9 @@ class CreditEntry extends Model
     }
 
     /**
-     * The ledger's invariants, enforced here as well as by database constraints
-     * (Postgres only), so the SQLite test suite covers them too. These hooks only
-     * refuse writes; they never change data.
+     * The ledger's invariants, enforced here as well as by database constraints,
+     * so a bad write fails with a clear message before it reaches the database.
+     * These hooks only refuse writes; they never change data.
      */
     protected static function booted(): void
     {

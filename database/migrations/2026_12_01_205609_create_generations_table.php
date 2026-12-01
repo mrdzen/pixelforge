@@ -32,7 +32,7 @@ return new class extends Migration
             $table->timestamp('image_url_expires_at')->nullable();
             $table->string('failure_source')->nullable();
             $table->string('error_code')->nullable();
-            $table->string('error_message')->nullable();
+            $table->text('error_message')->nullable(); // provider messages have no documented length
             $table->unsignedTinyInteger('submit_errors')->default(0);
             $table->boolean('create_outcome_unknown')->default(false)->index();
             $table->timestamp('confirming_since')->nullable();
@@ -46,11 +46,9 @@ return new class extends Migration
             $table->index(['status', 'updated_at']);
         });
 
-        // Postgres has no unsigned integers; SQLite cannot add a constraint to an existing table.
-        if (DB::getDriverName() === 'pgsql') {
-            foreach (['estimated_charge_nano', 'provider_cost_nano', 'charge_nano', 'input_text_tokens', 'input_image_tokens', 'output_tokens', 'reasoning_tokens'] as $column) {
-                DB::statement("ALTER TABLE generations ADD CONSTRAINT generations_{$column}_non_negative CHECK ({$column} >= 0)");
-            }
+        // Postgres has no unsigned integers.
+        foreach (['estimated_charge_nano', 'provider_cost_nano', 'charge_nano', 'input_text_tokens', 'input_image_tokens', 'output_tokens', 'reasoning_tokens'] as $column) {
+            DB::statement("ALTER TABLE generations ADD CONSTRAINT generations_{$column}_non_negative CHECK ({$column} >= 0)");
         }
     }
 

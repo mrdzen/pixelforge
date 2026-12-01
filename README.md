@@ -57,6 +57,15 @@ composer setup   # install, .env, key, migrate, build
 composer dev     # server, queue worker, logs, Vite
 ```
 
+## Running the Tests
+
+The tests run on Postgres inside Sail, like production. Start Sail first; its Postgres container creates the `testing` database on first start.
+
+```bash
+vendor/bin/sail up -d
+vendor/bin/sail artisan test   # or `composer test` for lint + PHPStan + tests
+```
+
 ## Laravel Boost (optional)
 
 To use the Laravel Boost MCP server, install Laravel Boost, then add the `laravel-boost` entry from `.mcp.json.example` to your `.mcp.json` (git-ignored). With no `.mcp.json` yet, copy the whole example:

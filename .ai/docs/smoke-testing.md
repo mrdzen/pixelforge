@@ -31,7 +31,7 @@ Use this guide to click through the running app in Sail after each implementatio
 ./vendor/bin/sail artisan migrate                    # apply new migrations
 ./vendor/bin/sail artisan pixelforge:refresh-pricing # real pricing into the cache (the page needs it)
 ./vendor/bin/sail artisan queue:work --tries=0 -v    # run in the background; stop when done
-composer test:pgsql                                  # the suite on Postgres inside Sail
+./vendor/bin/sail artisan test                       # the suite (on Postgres)
 ```
 
 ## Running a Smoke Test

@@ -253,11 +253,28 @@ it('keeps only string metadata values', function () {
     expect(client()->getGeneration('gen_01JD8X4Q2W')->metadata)->toBe(['generation_id' => UUID]);
 });
 
-it('refuses a list item that is not an object', function () {
-    Http::fake(['*' => Http::response(['object' => 'list', 'data' => ['gen_1'], 'has_more' => false])]);
+it('sets aside list items it cannot read, keeping our uuid when present', function () {
+    Http::fake(['*' => Http::response(['object' => 'list', 'has_more' => false, 'data' => [
+        'gen_1',
+        array_merge(queuedObject(), ['id' => 'gen_new', 'status' => 'canceled']),
+        queuedObject(),
+    ]])]);
+
+    $page = client()->listGenerations();
+
+    expect($page->generations)->toHaveCount(1)
+        ->and($page->generations[0]->id)->toBe('gen_01JD8X4Q2W')
+        ->and($page->unreadable)->toHaveCount(2)
+        ->and($page->unreadable[0]['generationUuid'])->toBeNull()
+        ->and($page->unreadable[1]['generationUuid'])->toBe(UUID)
+        ->and($page->unreadable[1]['error'])->toContain('unknown status');
+});
+
+it('refuses a list without a data array', function () {
+    Http::fake(['*' => Http::response(['object' => 'list', 'has_more' => false])]);
 
     client()->listGenerations();
-})->throws(InvalidProviderData::class, 'not an object');
+})->throws(InvalidProviderData::class, 'no data array');
 
 it('refuses to build a client without an API key or base URL', function (string $key) {
     config([$key => '']);

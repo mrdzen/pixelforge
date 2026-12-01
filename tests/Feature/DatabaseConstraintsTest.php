@@ -6,16 +6,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /*
-| The CHECK constraints exist only on Postgres (production); the model guards cover
-| SQLite. These tests bypass the models with raw inserts so only the database decides.
-| Run them with `composer test:pgsql`.
+| These tests bypass the models with raw inserts so only the database's CHECK
+| constraints decide.
 */
-
-beforeEach(function () {
-    if (DB::getDriverName() !== 'pgsql') {
-        $this->markTestSkipped('CHECK constraints are created on Postgres only.');
-    }
-});
 
 it('refuses a credit entry whose sign does not match its type', function (string $type, int $amount) {
     $user = User::factory()->create();

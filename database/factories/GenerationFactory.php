@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\FailureReason;
 use App\Enums\FailureSource;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
@@ -60,15 +61,35 @@ class GenerationFactory extends Factory
     }
 
     /** The job gave up while a create call had no answer; reconcile decides. */
-    public function confirming(string $code = 'pixelforge_busy', string $message = 'Pixelforge is busy right now. Please try again. You were not charged.'): static
+    public function confirming(?string $code = null, ?string $message = null): static
     {
         return $this->afterMaking(fn (Generation $generation) => $generation->forceFill([
             'create_outcome_unknown' => true,
             'confirming_since' => now(),
             'last_submit_at' => now(),
-            'error_code' => $code,
-            'error_message' => $message,
+            'error_code' => $code ?? FailureReason::Busy->value,
+            'error_message' => $message ?? FailureReason::Busy->message(),
         ]));
+    }
+
+    /**
+     * Completed and billed: the documented example usage (9 / 0 / 1100 / 640) at the
+     * documented rates. Writes no ledger entry; tests that need one add it.
+     */
+    public function succeeded(): static
+    {
+        return $this->processing()->state(fn () => [
+            'status' => GenerationStatus::Succeeded,
+            'input_text_tokens' => 9,
+            'input_image_tokens' => 0,
+            'output_tokens' => 1100,
+            'reasoning_tokens' => 640,
+            'provider_cost_nano' => 52_045_000,
+            'charge_nano' => 65_056_250,
+            'image_url' => 'https://pixelforge.promptedit.dev/images/gen_example.png',
+            'image_url_expires_at' => now()->addDay(),
+            'completed_at' => now(),
+        ]);
     }
 
     /** Failed by our app before Pixelforge accepted it. */
@@ -78,8 +99,8 @@ class GenerationFactory extends Factory
             'status' => GenerationStatus::Failed,
         ])->afterMaking(fn (Generation $generation) => $generation->forceFill([
             'failure_source' => FailureSource::App,
-            'error_code' => 'pixelforge_busy',
-            'error_message' => 'Pixelforge is busy right now. Please try again. You were not charged.',
+            'error_code' => FailureReason::Busy->value,
+            'error_message' => FailureReason::Busy->message(),
             'provider_cost_nano' => 0,
             'charge_nano' => 0,
             'completed_at' => now(),

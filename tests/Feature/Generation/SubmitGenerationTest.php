@@ -3,6 +3,7 @@
 namespace Tests\Feature\Generation;
 
 use App\Actions\Generation\ApplyGenerationUpdate;
+use App\Enums\FailureReason;
 use App\Enums\FailureSource;
 use App\Enums\GenerationStatus;
 use App\Jobs\SubmitGeneration;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
-const BUSY = 'Pixelforge is busy right now. Please try again. You were not charged.';
 const CREATE_URL = 'pixelforge.test/v1/generations';
 
 beforeEach(function () {
@@ -36,19 +36,6 @@ function runSubmit(Generation $generation, int $attempts = 1): SubmitGeneration
     return $job;
 }
 
-/** @return array<string, mixed> the provider object for this generation in the given status */
-function providerObject(Generation $generation, string $status = 'queued'): array
-{
-    return array_merge(pixelforgeFixture('generation-succeeded'), [
-        'id' => 'gen_01JD8X4Q2W',
-        'status' => $status,
-        'metadata' => ['generation_id' => $generation->uuid],
-        'usage' => null, 'image_url' => null, 'image_url_expires_at' => null,
-        'started_at' => $status === 'processing' ? '2026-12-01T12:00:01Z' : null,
-        'completed_at' => null,
-    ]);
-}
-
 function providerError(string $code, int $status, ?int $retryAfter = null)
 {
     return Http::response(
@@ -65,7 +52,7 @@ function expectFailedBusy(Generation $generation): void
     expect($generation->status)->toBe(GenerationStatus::Failed)
         ->and($generation->failure_source)->toBe(FailureSource::App)
         ->and($generation->error_code)->toBe('pixelforge_busy')
-        ->and($generation->error_message)->toBe(BUSY)
+        ->and($generation->error_message)->toBe(FailureReason::Busy->message())
         ->and($generation->provider_cost_nano)->toBe(0)
         ->and($generation->charge_nano)->toBe(0)
         ->and($generation->completed_at)->not->toBeNull();
@@ -378,7 +365,7 @@ describe('giving up', function () {
         runSubmit($generation)->assertNotReleased();
 
         Http::assertSentCount(1);
-        expectConfirming($generation, 'pixelforge_busy', BUSY);
+        expectConfirming($generation, 'pixelforge_busy', FailureReason::Busy->message());
     });
 
     it('keeps the generation confirming on the 4th error when one call was unanswered', function () {
@@ -395,7 +382,7 @@ describe('giving up', function () {
         }
         runSubmit($generation)->assertNotReleased();
 
-        expectConfirming($generation, 'pixelforge_busy', BUSY);
+        expectConfirming($generation, 'pixelforge_busy', FailureReason::Busy->message());
     });
 
     it('keeps the flag and leaves the generation confirming on 409 idempotency_key_reused', function () {

@@ -2,26 +2,39 @@
 
 namespace App\Actions\Generation;
 
+use App\Enums\CreditEntryType;
+use App\Enums\FailureSource;
 use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Services\Pixelforge\Data\ProviderGeneration;
 use App\Services\Pixelforge\Data\Rates;
+use App\Services\Pixelforge\Data\TokenUsage;
 use App\Services\Pixelforge\Exceptions\InvalidProviderData;
 use App\Services\Pixelforge\PricingCache;
+use App\Services\Pixelforge\PricingCalculator;
+use App\Support\Bill;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * The one writer of provider state. The create response, webhooks, and polling each
  * hand it a full provider generation object; it locks the row and only ever moves the
- * generation forward.
+ * generation forward (see the transition table in the spec's Generation Lifecycle).
  *
- * Phase 2 covers acceptance (`queued` / `processing`). Final provider states and the
- * override of an app failure arrive in Phase 3 with cost computation.
+ * A succeeded object whose usage or rates cannot be billed exactly throws
+ * InvalidProviderData after logging a critical error: nothing is written, the
+ * generation stays unfinished, and the webhook is retried / reconcile keeps polling.
  */
 class ApplyGenerationUpdate
 {
-    public function __construct(private readonly PricingCache $pricing) {}
+    /** Used when Pixelforge reports a failure without a message. */
+    public const string PROVIDER_FAILURE_MESSAGE = 'Pixelforge could not generate this image. You were not charged.';
+
+    public function __construct(
+        private readonly PricingCache $pricing,
+        private readonly PricingCalculator $calculator,
+    ) {}
 
     public function handle(Generation $generation, ProviderGeneration $object): void
     {
@@ -32,18 +45,44 @@ class ApplyGenerationUpdate
                 return;
             }
 
-            if ($row->status->isFinal()) {
+            if ($row->status === GenerationStatus::Succeeded) {
+                $this->checkRepeatedSuccess($row, $object);
+
                 return;
+            }
+
+            if ($row->status === GenerationStatus::Failed && $row->failure_source !== FailureSource::App) {
+                return;
+            }
+
+            // Bill first: if this throws, nothing below has been written.
+            $bill = $object->status === GenerationStatus::Succeeded ? $this->bill($row, $object) : null;
+
+            if ($row->status === GenerationStatus::Failed) {
+                $this->clearAppFailure($row);
             }
 
             $this->accept($row, $object);
 
-            if ($object->status === GenerationStatus::Processing && $row->status === GenerationStatus::Queued) {
-                $row->status = GenerationStatus::Processing;
-                $row->started_at = $object->startedAt ?? now();
+            if ($bill !== null) {
+                $this->markSucceeded($row, $object, $bill);
+            } elseif ($object->status === GenerationStatus::Processing) {
+                $this->markProcessing($row, $object);
+            } elseif ($object->status === GenerationStatus::Failed) {
+                $this->markFailed($row, $object);
             }
 
             $row->save();
+
+            if ($bill !== null && ! $bill->charge->isZero()) {
+                $row->creditEntries()->create([
+                    'user_id' => $row->user_id,
+                    'type' => CreditEntryType::Charge,
+                    'amount_nano' => $bill->charge->negate()->nano,
+                ]);
+            }
+
+            // Phase 7: release the hold here on succeeded / failed.
         });
     }
 
@@ -74,6 +113,41 @@ class ApplyGenerationUpdate
     }
 
     /**
+     * Exact cost from the object's own usage and rates (fixed by Pixelforge at creation).
+     *
+     * @throws InvalidProviderData
+     */
+    private function bill(Generation $row, ProviderGeneration $object): Bill
+    {
+        try {
+            $usage = TokenUsage::fromArray($object->usage ?? throw new InvalidProviderData('Succeeded generation has no usage.'));
+            $rates = Rates::fromArray($object->rates ?? $row->rates ?? throw new InvalidProviderData('Succeeded generation has no rates.'));
+        } catch (InvalidProviderData $e) {
+            Log::critical('Pixelforge reported a success we cannot bill exactly; the generation stays unfinished.', [
+                'generation_id' => $row->id, 'provider_id' => $object->id, 'error' => $e->getMessage(),
+            ]);
+
+            throw $e;
+        }
+
+        $cost = $this->calculator->providerCost($usage, $rates);
+
+        return new Bill($usage, $cost, $this->calculator->charge($cost, $row->markup_bps));
+    }
+
+    /** Our app gave up too early: Pixelforge's later word wins. */
+    private function clearAppFailure(Generation $row): void
+    {
+        $row->status = GenerationStatus::Queued;
+        $row->failure_source = null;
+        $row->error_code = null;
+        $row->error_message = null;
+        $row->provider_cost_nano = null;
+        $row->charge_nano = null;
+        $row->completed_at = null;
+    }
+
+    /**
      * Record that Pixelforge holds this generation. Every applied provider object also
      * settles an unknown create outcome and ends confirming, dropping the kept reason.
      */
@@ -95,6 +169,59 @@ class ApplyGenerationUpdate
             $row->confirming_since = null;
             $row->error_code = null;
             $row->error_message = null;
+        }
+    }
+
+    private function markProcessing(Generation $row, ProviderGeneration $object): void
+    {
+        if ($row->status === GenerationStatus::Queued) {
+            $row->status = GenerationStatus::Processing;
+            $row->started_at = $object->startedAt ?? now();
+        }
+    }
+
+    private function markSucceeded(Generation $row, ProviderGeneration $object, Bill $bill): void
+    {
+        $row->status = GenerationStatus::Succeeded;
+        $row->input_text_tokens = $bill->usage->inputText;
+        $row->input_image_tokens = $bill->usage->inputImage;
+        $row->output_tokens = $bill->usage->output;
+        $row->reasoning_tokens = $bill->usage->reasoning;
+        $row->provider_cost_nano = $bill->cost->nano;
+        $row->charge_nano = $bill->charge->nano;
+        $row->image_url = $object->imageUrl;
+        $row->image_url_expires_at = $object->imageUrlExpiresAt;
+        $row->started_at ??= $object->startedAt;
+        $row->completed_at = $object->completedAt ?? now();
+    }
+
+    private function markFailed(Generation $row, ProviderGeneration $object): void
+    {
+        $row->status = GenerationStatus::Failed;
+        $row->failure_source = FailureSource::Provider;
+        // error_code is a short string column; error_message is text.
+        $row->error_code = Str::limit($object->errorCode ?? 'generation_failed', 250, '');
+        $row->error_message = $object->errorMessage ?? self::PROVIDER_FAILURE_MESSAGE;
+        $row->provider_cost_nano = 0;
+        $row->charge_nano = 0;
+        $row->started_at ??= $object->startedAt;
+        $row->completed_at = $object->completedAt ?? now();
+    }
+
+    /** Pixelforge reporting two different bills for one generation is logged, never applied. */
+    private function checkRepeatedSuccess(Generation $row, ProviderGeneration $object): void
+    {
+        if ($object->status !== GenerationStatus::Succeeded) {
+            return;
+        }
+
+        $stored = [$row->input_text_tokens, $row->input_image_tokens, $row->output_tokens, $row->reasoning_tokens];
+        $reported = array_map(fn (string $field) => $object->usage[$field] ?? null, TokenUsage::FIELDS);
+
+        if ($stored !== $reported) {
+            Log::critical('Pixelforge reported a different usage for a generation that already succeeded.', [
+                'generation_id' => $row->id, 'stored' => $stored, 'reported' => $reported,
+            ]);
         }
     }
 

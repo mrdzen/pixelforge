@@ -24,15 +24,13 @@ return new class extends Migration
             $table->unique(['generation_id', 'type']);
         });
 
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement(<<<'SQL'
-                ALTER TABLE credit_entries ADD CONSTRAINT credit_entries_amount_sign CHECK (
-                    (type IN ('purchase', 'release') AND amount_nano > 0)
-                    OR (type IN ('hold', 'charge') AND amount_nano < 0)
-                    OR (type = 'adjustment' AND amount_nano <> 0)
-                )
-                SQL);
-        }
+        DB::statement(<<<'SQL'
+            ALTER TABLE credit_entries ADD CONSTRAINT credit_entries_amount_sign CHECK (
+                (type IN ('purchase', 'release') AND amount_nano > 0)
+                OR (type IN ('hold', 'charge') AND amount_nano < 0)
+                OR (type = 'adjustment' AND amount_nano <> 0)
+            )
+            SQL);
     }
 
     public function down(): void

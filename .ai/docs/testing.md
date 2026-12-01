@@ -29,9 +29,9 @@ Use this guide when writing or fixing tests under `tests/`. New tests use Pest s
 ## Validation Commands
 
 ```bash
-php artisan test --filter=<TestName>
-php artisan test
-php artisan test --parallel
+vendor/bin/sail artisan test --filter=<TestName>   # tests run on Postgres inside Sail (`vendor/bin/sail up -d` first)
+vendor/bin/sail artisan test
+vendor/bin/sail artisan test --parallel
 ```
 
 ## Cross-Reference

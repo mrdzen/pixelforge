@@ -44,12 +44,12 @@ Build PixelForge as a Laravel monolith with a Vue 3 frontend served through Iner
 Choose the smallest relevant set for the change. `composer ci:check` runs them all except the build.
 
 ```bash
-vendor/bin/pint --dirty        # PHP code style on changed files
-vendor/bin/phpstan analyse     # PHP static analysis (Larastan, level 7)
-php artisan test               # PHP unit + feature tests (Pest)
-npm run check                  # Vite+ check: oxlint + formatting (`npm run check:fix` fixes)
-npm run types:check            # TypeScript / Vue type check (vue-tsc)
-npm run build                  # Vite production build
+vendor/bin/pint --dirty                         # PHP code style on changed files
+vendor/bin/phpstan analyse --memory-limit=512M  # PHP static analysis (Larastan, level 7); a cold run needs more than 128M
+vendor/bin/sail artisan test                    # PHP unit + feature tests (Pest) on Postgres; needs `vendor/bin/sail up -d`
+npm run check                                   # Vite+ check: oxlint + formatting (`npm run check:fix` fixes)
+npm run types:check                             # TypeScript / Vue type check (vue-tsc)
+npm run build                                   # Vite production build
 ```
 
 ## Task Router — Where to Find Detailed Guidance

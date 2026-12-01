@@ -46,6 +46,11 @@ return [
         'max_age_seconds' => 600,
     ],
 
+    'webhook' => [
+        // Signatures older or newer than this (seconds) are rejected, as the docs' example does.
+        'tolerance_seconds' => 300,
+    ],
+
     'reconcile' => [
         // Accepted generations not updated for this long are polled.
         'poll_after_seconds' => 120,
@@ -53,6 +58,12 @@ return [
         // A scan must start this long after the last create call to prove absence.
         'scan_grace_seconds' => 60,
         'list_page_size' => 100,
+        // A scan reads at most this many pages; a capped scan counts as incomplete.
+        'max_scan_pages' => 20,
+        // Margin for Pixelforge's clock running behind ours when deciding the scan reached the oldest candidate.
+        'clock_skew_seconds' => 300,
+        // A queued generation with no provider id this long past its job's retry window lost its job.
+        'lost_job_grace_seconds' => 60,
         // Confirming longer than this is logged as critical on every run.
         'confirming_alert_seconds' => 900,
     ],

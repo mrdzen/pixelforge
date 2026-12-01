@@ -46,9 +46,13 @@ class SubmitGeneration implements ShouldQueue
 
     public function retryUntil(): DateTimeInterface
     {
-        return now()->addSeconds(
-            (int) config('pixelforge.submit.deadline_seconds') + (int) config('pixelforge.submit.retry_until_margin_seconds')
-        );
+        return now()->addSeconds(self::retryWindowSeconds());
+    }
+
+    /** How long after dispatch a job may still run; reconcile pass 3 waits this out. */
+    public static function retryWindowSeconds(): int
+    {
+        return (int) config('pixelforge.submit.deadline_seconds') + (int) config('pixelforge.submit.retry_until_margin_seconds');
     }
 
     public function handle(PixelforgeClient $client, ApplyGenerationUpdate $apply, GiveUpGeneration $giveUp): void

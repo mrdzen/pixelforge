@@ -21,7 +21,7 @@ Run in parallel:
 
 ```bash
 vendor/bin/pint --test
-vendor/bin/phpstan analyse
+vendor/bin/phpstan analyse --memory-limit=512M
 npm run check
 npm run types:check
 ```
@@ -29,7 +29,7 @@ npm run types:check
 Then:
 
 ```bash
-php artisan test
+vendor/bin/sail artisan test   # on Postgres; start Sail with `vendor/bin/sail up -d`
 npm run build
 ```
 
