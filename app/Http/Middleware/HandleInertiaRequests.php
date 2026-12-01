@@ -40,6 +40,10 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email']),
+                // Only decides whether the sidebar shows the link; the route enforces access.
+                'can' => [
+                    'viewAdminReport' => $request->user()?->can('view-admin-report') ?? false,
+                ],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

@@ -158,6 +158,21 @@ final readonly class Money
         ];
     }
 
+    /**
+     * The exact amount in the same shape, unrounded, with all 9 decimals.
+     *
+     * @return array{formatted: string, exact: string}
+     */
+    public function toExactAmount(): array
+    {
+        $exact = $this->exact();
+
+        return [
+            'formatted' => str_starts_with($exact, '-') ? '-$'.substr($exact, 1) : '$'.$exact,
+            'exact' => $exact,
+        ];
+    }
+
     /** Whole display units ($0.0001), rounded towards +∞ (up) or −∞ (down). */
     private function displayUnits(bool $roundUp): int
     {

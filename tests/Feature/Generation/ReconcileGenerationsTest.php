@@ -7,7 +7,6 @@ use App\Enums\FailureSource;
 use App\Enums\GenerationStatus;
 use App\Models\CreditEntry;
 use App\Models\Generation;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -44,7 +43,7 @@ function lostCreate(array $attributes = []): Generation
 }
 
 it('is scheduled every minute without overlapping', function () {
-    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'pixelforge:reconcile'));
+    $event = scheduledEvent('pixelforge:reconcile');
 
     expect($event?->expression)->toBe('* * * * *')
         ->and($event?->withoutOverlapping)->toBeTrue()

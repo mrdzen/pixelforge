@@ -122,7 +122,8 @@ class PixelforgeClient
     }
 
     /**
-     * GET /v1/usage for an inclusive range of UTC days (at most 92).
+     * GET /v1/usage for an inclusive range of UTC days (at most 92). A day listed
+     * twice makes the answer unreadable: it cannot say which copy is right.
      *
      * @return list<UsageDay>
      */
@@ -131,7 +132,14 @@ class PixelforgeClient
         $body = $this->json(fn (PendingRequest $request) => $request
             ->get('usage', ['start_date' => $startDate, 'end_date' => $endDate]));
 
-        return $this->mapData($body, UsageDay::fromArray(...), 'Usage response');
+        $days = $this->mapData($body, UsageDay::fromArray(...), 'Usage response');
+        $dates = array_map(fn (UsageDay $day) => $day->date, $days);
+
+        if (count($dates) !== count(array_unique($dates))) {
+            throw new InvalidProviderData('Usage response lists a day more than once.');
+        }
+
+        return $days;
     }
 
     /**

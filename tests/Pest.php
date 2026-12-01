@@ -3,6 +3,8 @@
 use App\Models\Generation;
 use App\Services\Pixelforge\Data\Pricing;
 use App\Services\Pixelforge\PricingCache;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -38,6 +40,13 @@ function pixelforgeFixture(string $name): array
         true,
         flags: JSON_THROW_ON_ERROR,
     );
+}
+
+/** The scheduled event that runs the given artisan command, if any. */
+function scheduledEvent(string $command): ?Event
+{
+    return collect(app(Schedule::class)->events())
+        ->first(fn (Event $event) => str_contains((string) $event->command, $command));
 }
 
 /** Store the documented pricing as the current cached copy, as the refresh command would. */

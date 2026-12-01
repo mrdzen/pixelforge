@@ -12,3 +12,7 @@ Schedule::command('pixelforge:refresh-pricing')->everyFiveMinutes()->withoutOver
 // list scan stops at pixelforge.reconcile.max_scan_pages. The overlap lock therefore
 // expires after 10 minutes instead of 24 hours.
 Schedule::command('pixelforge:reconcile')->everyMinute()->withoutOverlapping(10);
+
+// The admin report compares our costs with this copy of Pixelforge's usage. One call
+// per run, bounded by the HTTP timeouts, so the overlap lock expires after 2 minutes.
+Schedule::command('pixelforge:sync-usage')->everyTenMinutes()->withoutOverlapping(2);

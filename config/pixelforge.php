@@ -46,6 +46,17 @@ return [
         'max_age_seconds' => 600,
     ],
 
+    'usage' => [
+        // UTC days, ending today, copied from GET /v1/usage on each sync (the API's maximum
+        // range). Also the longest admin report range: older days have no provider copy.
+        'sync_days' => 92,
+    ],
+
+    'report' => [
+        // The admin report's range when none is given.
+        'default_days' => 30,
+    ],
+
     'webhook' => [
         // Signatures older or newer than this (seconds) are rejected, as the docs' example does.
         'tolerance_seconds' => 300,

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Pixelforge;
 
 use App\Services\Pixelforge\PricingCache;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -73,8 +72,7 @@ it('has no pricing before the first refresh', function () {
 });
 
 it('is scheduled every five minutes, with an overlap lock that expires after 2 minutes', function () {
-    $event = collect(app(Schedule::class)->events())
-        ->first(fn ($event) => str_contains((string) $event->command, 'pixelforge:refresh-pricing'));
+    $event = scheduledEvent('pixelforge:refresh-pricing');
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('*/5 * * * *')

@@ -99,3 +99,12 @@ it('does integer arithmetic and comparisons', function () {
         ->and($a->equals(Money::ofNano(300)))->toBeTrue()
         ->and(Money::zero()->isZero())->toBeTrue();
 });
+
+it('shows exact amounts unrounded, with the sign before the dollar', function (int $nano, string $formatted, string $exact) {
+    expect(Money::ofNano($nano)->toExactAmount())->toBe(['formatted' => $formatted, 'exact' => $exact]);
+})->with([
+    [373_875_000, '$0.373875000', '0.373875000'],
+    [1, '$0.000000001', '0.000000001'],
+    [0, '$0.000000000', '0.000000000'],
+    [-13_011_500, '-$0.013011500', '-0.013011500'],
+]);
