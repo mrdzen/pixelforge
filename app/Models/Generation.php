@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CreditEntryType;
 use App\Enums\FailureSource;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
@@ -99,6 +100,16 @@ class Generation extends Model
     public function creditEntries(): HasMany
     {
         return $this->hasMany(CreditEntry::class);
+    }
+
+    /** The hold on this generation's estimate, or null if it never had one or it was released. */
+    public function openHold(): ?CreditEntry
+    {
+        if ($this->creditEntries()->where('type', CreditEntryType::Release)->exists()) {
+            return null;
+        }
+
+        return $this->creditEntries()->where('type', CreditEntryType::Hold)->first();
     }
 
     /**

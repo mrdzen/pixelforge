@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -66,5 +67,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function creditEntries(): HasMany
     {
         return $this->hasMany(CreditEntry::class);
+    }
+
+    /**
+     * What the user can spend now: the sum of their ledger. Open holds are negative
+     * entries, so money reserved for unfinished generations is already taken out.
+     * There is no cached column; read it under the user row lock when deciding on it.
+     */
+    public function availableBalance(): Money
+    {
+        /** @var int|string|null $sum */
+        $sum = $this->creditEntries()->toBase()->sum('amount_nano');
+
+        return Money::fromDatabaseSum($sum);
     }
 }

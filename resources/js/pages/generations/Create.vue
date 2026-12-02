@@ -2,7 +2,8 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Plus, X } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import CreditBalance from '@/components/CreditBalance.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -15,8 +16,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { isLessThan } from '@/lib/money';
 import { create, store } from '@/routes/generations';
-import type { GenerationEstimate, GenerationOptions } from '@/types';
+import type { Amount, GenerationEstimate, GenerationOptions } from '@/types';
 
 defineOptions({
     layout: {
@@ -29,6 +31,7 @@ const props = defineProps<{
     estimate: GenerationEstimate | null;
     activeCount: number;
     activeLimit: number;
+    balance: Amount;
 }>();
 
 const form = useForm({
@@ -48,8 +51,20 @@ const referencePlaceholder = 'https://example.com/image.png';
 
 const refreshing = ref(false);
 
+// A refresh that comes due at the wrong moment is dropped:
+// - while the form is being sent, because a new visit would cancel the submission;
+// - once the page is gone, because router.reload() targets whatever page is current —
+//   form.reset() after a submit would otherwise refresh the history page and put the
+//   estimate query into its URL.
+let mounted = true;
+onBeforeUnmount(() => (mounted = false));
+
 // The price is computed only on the server; the page asks for a new one when inputs change.
 const refreshEstimate = useDebounceFn(() => {
+    if (!mounted || form.processing) {
+        return;
+    }
+
     router.reload({
         only: ['estimate'],
         data: {
@@ -78,8 +93,25 @@ watch(
 );
 
 const atLimit = computed(() => props.activeCount >= props.activeLimit);
+// A hint only: the server checks the balance under a lock and is the authority.
+const notEnoughCredits = computed(
+    () =>
+        props.estimate !== null &&
+        isLessThan(props.balance, props.estimate.max),
+);
+// Buying credits changes the balance: a "Not enough credits" error from the last
+// submission no longer applies.
+watch(
+    () => props.balance.exact,
+    () => form.clearErrors('prompt'),
+);
+
 const canSubmit = computed(
-    () => props.estimate !== null && !atLimit.value && !form.processing,
+    () =>
+        props.estimate !== null &&
+        !atLimit.value &&
+        !notEnoughCredits.value &&
+        !form.processing,
 );
 
 const referenceError = (index: number): string | undefined =>
@@ -98,11 +130,23 @@ function removeReference(index: number): void {
 }
 
 function submit(): void {
+    let sent = false;
+
     form.transform((data) => ({
         ...data,
         reference_images: filledReferences.value,
     })).submit(store(), {
-        onSuccess: () => form.reset(),
+        onSuccess: () => {
+            sent = true;
+            form.reset();
+        },
+        // Rejected or not delivered (validation error, 419, 500, network): a refresh
+        // skipped while sending must still price the inputs the form shows.
+        onFinish: () => {
+            if (!sent) {
+                refreshEstimate();
+            }
+        },
     });
 }
 </script>
@@ -115,6 +159,8 @@ function submit(): void {
             title="Generate an image"
             description="Describe the image you want. You pay Pixelforge's exact cost plus 25%."
         />
+
+        <CreditBalance :balance="balance" />
 
         <form class="space-y-6" @submit.prevent="submit">
             <div class="grid gap-2">
@@ -260,6 +306,15 @@ function submit(): void {
                 <p v-if="atLimit" class="text-sm text-muted-foreground">
                     You have {{ activeLimit }} generations in progress — wait
                     for one to finish
+                </p>
+                <p
+                    v-else-if="
+                        notEnoughCredits && estimate && !form.errors.prompt
+                    "
+                    class="text-sm text-muted-foreground"
+                >
+                    Not enough credits — this needs up to
+                    {{ estimate.max.formatted }}
                 </p>
             </div>
         </form>

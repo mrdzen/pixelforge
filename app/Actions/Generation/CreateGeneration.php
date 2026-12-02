@@ -2,6 +2,7 @@
 
 namespace App\Actions\Generation;
 
+use App\Enums\CreditEntryType;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\GenerationStatus;
@@ -15,9 +16,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Store a queued generation with its worst-case estimate and queue its submission.
- * Checked under a lock on the user row, so two quick submits cannot both pass the
- * per-user cap.
+ * Store a queued generation with its worst-case estimate, hold that estimate from
+ * the user's balance, and queue its submission. Checked under a lock on the user row,
+ * so two quick submits cannot both pass the per-user cap or spend the same credits.
  */
 class CreateGeneration
 {
@@ -29,7 +30,8 @@ class CreateGeneration
     /**
      * @param  list<string>  $referenceImages
      *
-     * @throws ValidationException on `prompt` when pricing is unavailable or the user is at the cap
+     * @throws ValidationException on `prompt` when pricing is unavailable, the user is at the cap,
+     *                             or the available balance is below the estimate
      */
     public function handle(User $user, string $prompt, GenerationSize $size, GenerationQuality $quality, array $referenceImages): Generation
     {
@@ -53,6 +55,12 @@ class CreateGeneration
                 $pricing, mb_strlen($prompt), $size, $quality, count($referenceImages), $markupBps,
             );
 
+            if ($user->availableBalance()->lessThan($estimate->max)) {
+                throw ValidationException::withMessages([
+                    'prompt' => "Not enough credits — this needs up to {$estimate->max->formatRoundedUp()}.",
+                ]);
+            }
+
             $generation = $user->generations()->create([
                 'uuid' => (string) Str::uuid(),
                 'status' => GenerationStatus::Queued,
@@ -64,7 +72,12 @@ class CreateGeneration
                 'estimated_charge_nano' => $estimate->max->nano,
             ]);
 
-            // Phase 7: hold the estimate from the available balance here.
+            // Reserve the worst case until the generation is final (ReleaseHold).
+            $generation->creditEntries()->create([
+                'user_id' => $user->id,
+                'type' => CreditEntryType::Hold,
+                'amount_nano' => $estimate->max->negate()->nano,
+            ]);
 
             SubmitGeneration::dispatch($generation->id)->afterCommit();
 

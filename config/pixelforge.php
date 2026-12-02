@@ -40,6 +40,11 @@ return [
     // Unfinished generations a single user may have at once.
     'user_active_limit' => 3,
 
+    'credits' => [
+        // What one "Buy credits" press adds to the balance, in exact USD. Never read from input.
+        'pack_usd' => '5.00',
+    ],
+
     'pricing' => [
         'cache_key' => 'pixelforge.pricing',
         // Older copies are treated as missing: the price is unavailable.

@@ -26,6 +26,11 @@ function chargeEntry(Generation $generation, int $amount): void
     ]);
 }
 
+function releaseEntry(Generation $generation, int $amount): void
+{
+    $generation->creditEntries()->create(['user_id' => $generation->user_id, 'type' => CreditEntryType::Release, 'amount_nano' => $amount]);
+}
+
 it('passes on a consistent ledger', function () {
     succeeded(65_056_250);
     succeeded(78_806_250);
@@ -85,4 +90,42 @@ it('changes nothing', function () {
     $this->artisan('app:audit-ledger')->assertFailed();
 
     expect([Generation::query()->get()->toArray(), CreditEntry::query()->get()->toArray()])->toBe($before);
+});
+
+describe('holds (invariant 3)', function () {
+    it('passes when every final hold is released and open holds are kept', function () {
+        Generation::factory()->failedByApp()->held(released: true)->create();
+        Generation::factory()->processing()->held()->create();
+        Generation::factory()->confirming()->held()->create();
+        // Released by an app failure, then accepted again by Pixelforge: the hold is not re-created.
+        Generation::factory()->processing()->held(released: true)->create();
+
+        $this->artisan('app:audit-ledger')->expectsOutput('Ledger is consistent.')->assertSuccessful();
+    });
+
+    it('fails for a final generation whose hold was never released', function () {
+        $generation = Generation::factory()->failedByApp()->held()->create();
+
+        $this->artisan('app:audit-ledger')
+            ->expectsOutputToContain("Generation {$generation->id} (failed) still has its hold of -0.086325000.")
+            ->assertFailed();
+    });
+
+    it('fails for a release that does not cancel its hold', function () {
+        $generation = Generation::factory()->failedByApp()->held()->create();
+        releaseEntry($generation, 1_000);
+
+        $this->artisan('app:audit-ledger')
+            ->expectsOutputToContain("Generation {$generation->id}: release 0.000001000 does not cancel its hold -0.086325000.")
+            ->assertFailed();
+    });
+
+    it('fails for a release without a hold', function () {
+        $generation = Generation::factory()->failedByApp()->create();
+        releaseEntry($generation, 1_000);
+
+        $this->artisan('app:audit-ledger')
+            ->expectsOutputToContain("Generation {$generation->id} has a release entry but no hold.")
+            ->assertFailed();
+    });
 });

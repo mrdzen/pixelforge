@@ -14,16 +14,18 @@ use Illuminate\Support\Facades\DB;
  * Read-only check that the ledger agrees with the generations it bills:
  *  1. per user and overall, the charge entries sum to minus the generations' charges;
  *  2. every succeeded generation with a charge has exactly one charge entry of minus
- *     that charge, and no other generation has a charge entry.
+ *     that charge, and no other generation has a charge entry;
+ *  3. every final generation with a hold has a release of exactly minus the hold,
+ *     and no release exists without a hold.
  * Exits non-zero and lists every offending row otherwise.
  */
 #[Signature('app:audit-ledger')]
-#[Description('Check that charge entries match the charges recorded on generations (read-only)')]
+#[Description('Check that charge entries match the charges recorded on generations and every final hold is released (read-only)')]
 class AuditLedger extends Command
 {
     public function handle(): int
     {
-        $problems = [...$this->sumsPerUser(), ...$this->chargesPerGeneration()];
+        $problems = [...$this->sumsPerUser(), ...$this->chargesPerGeneration(), ...$this->holdsReleased()];
 
         if ($problems === []) {
             $this->info('Ledger is consistent.');
@@ -103,6 +105,40 @@ class AuditLedger extends Command
                 $problems[] = "Generation {$row->id} has {$entries} charge entries; expected 1.";
             } elseif (! $amount->equals($expected)) {
                 $problems[] = "Generation {$row->id}: charge entry {$amount->exact()} does not match its charge {$expected->exact()}.";
+            }
+        }
+
+        return $problems;
+    }
+
+    /** @return list<string> */
+    private function holdsReleased(): array
+    {
+        $rows = DB::table('credit_entries')
+            ->join('generations', 'generations.id', '=', 'credit_entries.generation_id')
+            ->whereIn('credit_entries.type', [CreditEntryType::Hold->value, CreditEntryType::Release->value])
+            ->groupBy('generations.id', 'generations.status')
+            ->selectRaw('generations.id, generations.status')
+            ->selectRaw('SUM(CASE WHEN credit_entries.type = ? THEN credit_entries.amount_nano END) AS hold', [CreditEntryType::Hold->value])
+            ->selectRaw('SUM(CASE WHEN credit_entries.type = ? THEN credit_entries.amount_nano END) AS released', [CreditEntryType::Release->value])
+            ->orderBy('generations.id')
+            ->get();
+
+        $problems = [];
+
+        foreach ($rows as $row) {
+            // A missing entry sums to SQL NULL, which fromDatabaseSum() would read as zero.
+            $hold = $row->hold === null ? null : Money::fromDatabaseSum($row->hold);
+            $released = $row->released === null ? null : Money::fromDatabaseSum($row->released);
+
+            if ($hold === null) {
+                $problems[] = "Generation {$row->id} has a release entry but no hold.";
+            } elseif ($released === null) {
+                if (GenerationStatus::from($row->status)->isFinal()) {
+                    $problems[] = "Generation {$row->id} ({$row->status}) still has its hold of {$hold->exact()}.";
+                }
+            } elseif (! $released->equals($hold->negate())) {
+                $problems[] = "Generation {$row->id}: release {$released->exact()} does not cancel its hold {$hold->exact()}.";
             }
         }
 

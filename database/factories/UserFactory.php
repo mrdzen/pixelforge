@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\CreditEntry;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -52,6 +53,12 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'is_admin' => true,
         ]);
+    }
+
+    /** Has bought credits: one purchase entry of the given amount ($5.00 by default). */
+    public function withCredits(int $nano = 5_000_000_000): static
+    {
+        return $this->has(CreditEntry::factory()->state(['amount_nano' => $nano]), 'creditEntries');
     }
 
     /**

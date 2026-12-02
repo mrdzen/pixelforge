@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, usePoll } from '@inertiajs/vue3';
 import { watch } from 'vue';
+import CreditBalance from '@/components/CreditBalance.vue';
 import GenerationCard from '@/components/GenerationCard.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { create, index } from '@/routes/generations';
-import type { GenerationListItem, Paginated } from '@/types';
+import type { Amount, GenerationListItem, Paginated } from '@/types';
 
 defineOptions({
     layout: {
@@ -16,14 +17,16 @@ defineOptions({
 const props = defineProps<{
     generations: Paginated<GenerationListItem>;
     hasActive: boolean;
+    balance: Amount;
 }>();
 
-// While anything is unfinished, refresh the cards 2 seconds after each answer
+// While anything is unfinished, refresh the cards (and the balance, which changes as
+// holds are released and charges land) 2 seconds after each answer
 // ('rest' never stacks requests when a reload is slow); the server decides when
 // to stop by returning hasActive: false.
 const { start, stop } = usePoll(
     2000,
-    { only: ['generations', 'hasActive'] },
+    { only: ['generations', 'hasActive', 'balance'] },
     { autoStart: false, mode: 'rest' },
 );
 
@@ -39,6 +42,8 @@ watch(
 
     <div class="flex max-w-3xl flex-1 flex-col gap-6 p-4">
         <Heading title="History" description="Your generations, newest first" />
+
+        <CreditBalance :balance="balance" />
 
         <div
             v-if="generations.data.length === 0"

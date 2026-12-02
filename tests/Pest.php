@@ -60,6 +60,10 @@ function cachePixelforgePricing(): void
 const EXAMPLE_PROVIDER_COST = 52_045_000;
 const EXAMPLE_CHARGE = 65_056_250;
 
+// The worst case for a 40-character square medium prompt with no reference images:
+// the factory's estimated_charge_nano, and the hold CreateGeneration places for it.
+const EXAMPLE_ESTIMATE = 86_325_000;
+
 /**
  * The Pixelforge object for one of our generations in the given status: the documented
  * succeeded example, carrying our uuid, with the fields of other statuses blanked.

@@ -10,9 +10,11 @@ use App\Http\Requests\Generation\EstimateGenerationRequest;
 use App\Http\Requests\Generation\StoreGenerationRequest;
 use App\Http\Resources\GenerationResource;
 use App\Models\Generation;
+use App\Models\User;
 use App\Services\Pixelforge\PricingCache;
 use App\Services\Pixelforge\PricingCalculator;
 use App\Support\GenerationQueue;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,8 +24,8 @@ use Inertia\Response;
 class GenerationController extends Controller
 {
     /**
-     * The user's history, newest first. The page polls `generations` and `hasActive`
-     * with partial reloads while anything is unfinished.
+     * The user's history, newest first. The page polls `generations`, `hasActive`, and
+     * `balance` with partial reloads while anything is unfinished.
      */
     public function index(Request $request): Response
     {
@@ -41,6 +43,7 @@ class GenerationController extends Controller
         return Inertia::render('generations/Index', [
             'generations' => $generations,
             'hasActive' => $user->generations()->unfinished()->exists(),
+            'balance' => $this->balance($user),
         ]);
     }
 
@@ -74,6 +77,7 @@ class GenerationController extends Controller
             ],
             'activeCount' => $request->user()->generations()->unfinished()->count(),
             'activeLimit' => (int) config('pixelforge.user_active_limit'),
+            'balance' => $this->balance($request->user()),
         ]);
     }
 
@@ -90,5 +94,16 @@ class GenerationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Generation queued.')]);
 
         return to_route('generations.index');
+    }
+
+    /**
+     * The available balance (net of open holds), rounded down for display. Lazy, so a
+     * partial reload that does not ask for it skips the ledger sum.
+     *
+     * @return Closure(): array{formatted: string, exact: string}
+     */
+    private function balance(User $user): Closure
+    {
+        return fn () => $user->availableBalance()->toAmount(roundUp: false);
     }
 }

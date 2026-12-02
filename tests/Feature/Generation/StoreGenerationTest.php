@@ -34,7 +34,7 @@ it('redirects guests to login', function () {
 });
 
 it('stores a queued generation with its worst-case estimate and queues its submission (AC-2)', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $prompt = str_repeat('ab', 20); // 40 characters
 
     $this->actingAs($user)
@@ -61,7 +61,7 @@ it('stores a queued generation with its worst-case estimate and queues its submi
 });
 
 it('counts prompt characters as Unicode code points', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), validInput(['prompt' => str_repeat('я', 40)]))
         ->assertRedirect(route('generations.index'));
 
@@ -69,7 +69,7 @@ it('counts prompt characters as Unicode code points', function () {
 });
 
 it('shows the new generation on the history page', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     $this->actingAs($user)->post(route('generations.store'), validInput());
 
@@ -84,7 +84,7 @@ it('shows the new generation on the history page', function () {
 });
 
 it('validates the input', function (array $overrides, string $field) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), validInput($overrides))
         ->assertSessionHasErrors($field);
 
@@ -104,7 +104,7 @@ it('validates the input', function (array $overrides, string $field) {
 ]);
 
 it('accepts a prompt of exactly 4,000 characters and 4 reference images', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), validInput([
             'prompt' => str_repeat('a', 4000),
             'reference_images' => array_map(fn ($i) => "https://example.com/{$i}.png", range(1, 4)),
@@ -115,7 +115,7 @@ it('accepts a prompt of exactly 4,000 characters and 4 reference images', functi
 });
 
 it('rejects a 4th unfinished generation and creates nothing (AC-12)', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     Generation::factory()->for($user)->create();
     Generation::factory()->for($user)->processing()->create();
     Generation::factory()->for($user)->confirming()->create();
@@ -129,7 +129,7 @@ it('rejects a 4th unfinished generation and creates nothing (AC-12)', function (
 });
 
 it('does not count finished generations or other users\' toward the cap', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     Generation::factory()->for($user)->count(2)->create();
     Generation::factory()->for($user)->failedByApp()->create();
     Generation::factory()->count(3)->create();
@@ -144,7 +144,7 @@ it('does not count finished generations or other users\' toward the cap', functi
 it('rejects the submission when prices are unavailable', function () {
     $this->travel(config('pixelforge.pricing.max_age_seconds') + 1)->seconds();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), validInput())
         ->assertSessionHasErrors(['prompt' => 'Prices are unavailable right now. Please try again shortly.']);
 

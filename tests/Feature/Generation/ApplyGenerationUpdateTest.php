@@ -179,6 +179,93 @@ describe('overriding an app failure', function () {
     });
 });
 
+/** @return list<array{string, int}> the generation's ledger entries as [type, amount], oldest first */
+function ledgerOf(Generation $generation): array
+{
+    return CreditEntry::query()->where('generation_id', $generation->id)->orderBy('id')->get()
+        ->map(fn (CreditEntry $entry) => [$entry->type->value, $entry->amount_nano])
+        ->all();
+}
+
+describe('holds (AC-17)', function () {
+    it('releases the hold and charges the actual cost on success', function () {
+        $generation = applyObject(Generation::factory()->held()->create(), 'succeeded');
+
+        expect(ledgerOf($generation))->toBe([['hold', -EXAMPLE_ESTIMATE], ['charge', -EXAMPLE_CHARGE], ['release', EXAMPLE_ESTIMATE]]);
+    });
+
+    it('releases the hold and charges nothing on a provider failure', function () {
+        $generation = applyObject(Generation::factory()->held()->create(), 'failed');
+
+        expect(ledgerOf($generation))->toBe([['hold', -EXAMPLE_ESTIMATE], ['release', EXAMPLE_ESTIMATE]]);
+    });
+
+    it('keeps the hold while the generation is unfinished', function (string $status) {
+        $generation = applyObject(Generation::factory()->held()->create(), $status);
+
+        expect(ledgerOf($generation))->toBe([['hold', -EXAMPLE_ESTIMATE]]);
+    })->with(['queued', 'processing']);
+
+    it('ends an overridden app failure with exactly one release and at most one charge', function (array $statuses, array $expected) {
+        $generation = Generation::factory()->failedByApp()->held(released: true)->create();
+
+        foreach ($statuses as $status) {
+            $generation = applyObject($generation, $status);
+        }
+
+        expect(ledgerOf($generation))->toBe($expected);
+    })->with([
+        'app failure → success' => [['succeeded'], [['hold', -EXAMPLE_ESTIMATE], ['release', EXAMPLE_ESTIMATE], ['charge', -EXAMPLE_CHARGE]]],
+        'app failure → processing → success' => [['processing', 'succeeded'], [['hold', -EXAMPLE_ESTIMATE], ['release', EXAMPLE_ESTIMATE], ['charge', -EXAMPLE_CHARGE]]],
+        'app failure → provider failure' => [['failed'], [['hold', -EXAMPLE_ESTIMATE], ['release', EXAMPLE_ESTIMATE]]],
+    ]);
+
+    it('releases nothing for a generation that never had a hold', function () {
+        $generation = applyObject(Generation::factory()->create(), 'failed');
+
+        expect(ledgerOf($generation))->toBe([]);
+    });
+
+    it('releases nothing when a repeated success or failure arrives', function (string $status) {
+        $generation = applyObject(Generation::factory()->held()->create(), $status);
+        $ledger = ledgerOf($generation);
+
+        applyObject($generation, $status);
+
+        expect(ledgerOf($generation))->toBe($ledger);
+    })->with(['succeeded', 'failed']);
+});
+
+describe('charges not covered by a hold', function () {
+    it('logs nothing when the hold covers the charge', function () {
+        Log::spy();
+
+        applyObject(Generation::factory()->held()->create(), 'succeeded');
+
+        Log::shouldNotHaveReceived('warning');
+    });
+
+    it('logs a warning when an app failure already released the hold', function () {
+        Log::spy();
+        $generation = Generation::factory()->failedByApp()->held(released: true)->create();
+
+        applyObject($generation, 'succeeded');
+
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Charge posted without an open hold.'
+            && $context['generation_id'] === $generation->id && $context['hold'] === null)->once();
+    });
+
+    it('logs a warning when the charge exceeds the hold', function () {
+        Log::spy();
+        $generation = Generation::factory()->held()->create(['estimated_charge_nano' => EXAMPLE_CHARGE - 1]);
+
+        applyObject($generation, 'succeeded');
+
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Charge exceeds its hold.'
+            && $context['charge'] === '0.065056250' && $context['hold'] === '0.065056249')->once();
+    });
+});
+
 describe('objects that cannot be applied', function () {
     it('throws and changes nothing for a succeeded object it cannot bill exactly', function (array $overrides) {
         Log::spy();

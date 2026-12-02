@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\CreditEntryType;
 use App\Enums\FailureReason;
 use App\Enums\FailureSource;
 use App\Enums\GenerationQuality;
@@ -105,5 +106,28 @@ class GenerationFactory extends Factory
             'charge_nano' => 0,
             'completed_at' => now(),
         ]));
+    }
+
+    /**
+     * Its estimate is held from the owner's balance, as CreateGeneration does; with
+     * `released`, the hold was already given back (a final, or app-failed, generation).
+     */
+    public function held(bool $released = false): static
+    {
+        return $this->afterCreating(function (Generation $generation) use ($released): void {
+            $generation->creditEntries()->create([
+                'user_id' => $generation->user_id,
+                'type' => CreditEntryType::Hold,
+                'amount_nano' => -$generation->estimated_charge_nano,
+            ]);
+
+            if ($released) {
+                $generation->creditEntries()->create([
+                    'user_id' => $generation->user_id,
+                    'type' => CreditEntryType::Release,
+                    'amount_nano' => $generation->estimated_charge_nano,
+                ]);
+            }
+        });
     }
 }

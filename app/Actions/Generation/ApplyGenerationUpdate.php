@@ -2,6 +2,7 @@
 
 namespace App\Actions\Generation;
 
+use App\Actions\Credit\ReleaseHold;
 use App\Enums\CreditEntryType;
 use App\Enums\FailureSource;
 use App\Enums\GenerationStatus;
@@ -13,6 +14,7 @@ use App\Services\Pixelforge\Exceptions\InvalidProviderData;
 use App\Services\Pixelforge\PricingCache;
 use App\Services\Pixelforge\PricingCalculator;
 use App\Support\Bill;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -34,6 +36,7 @@ class ApplyGenerationUpdate
     public function __construct(
         private readonly PricingCache $pricing,
         private readonly PricingCalculator $calculator,
+        private readonly ReleaseHold $releaseHold,
     ) {}
 
     public function handle(Generation $generation, ProviderGeneration $object): void
@@ -75,6 +78,8 @@ class ApplyGenerationUpdate
             $row->save();
 
             if ($bill !== null && ! $bill->charge->isZero()) {
+                $this->warnIfNotCovered($row, $bill->charge);
+
                 $row->creditEntries()->create([
                     'user_id' => $row->user_id,
                     'type' => CreditEntryType::Charge,
@@ -82,8 +87,32 @@ class ApplyGenerationUpdate
                 ]);
             }
 
-            // Phase 7: release the hold here on succeeded / failed.
+            if ($row->status->isFinal()) {
+                $this->releaseHold->handle($row);
+            }
         });
+    }
+
+    /**
+     * A charge is posted even when no open hold covers it (the spec accepts this: an
+     * app failure released the hold, or rates rose after the estimate). The user's
+     * balance can then go below zero, so leave a trace for whoever investigates it.
+     */
+    private function warnIfNotCovered(Generation $row, Money $charge): void
+    {
+        $hold = $row->openHold();
+        $held = $hold === null ? null : Money::ofNano(-$hold->amount_nano);
+
+        if ($held !== null && ! $held->lessThan($charge)) {
+            return;
+        }
+
+        Log::warning($held === null ? 'Charge posted without an open hold.' : 'Charge exceeds its hold.', [
+            'generation_id' => $row->id,
+            'user_id' => $row->user_id,
+            'charge' => $charge->exact(),
+            'hold' => $held?->exact(),
+        ]);
     }
 
     /**
