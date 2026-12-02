@@ -4,6 +4,9 @@ Image generation on top of the Pixelforge API, billed per generation at the prov
 
 **Live:** https://pixelforge-production-fmuiu5.laravel.cloud (Laravel Cloud, deployed from `main`)
 
+- Anyone can register and try it. "Buy credits" is free.
+- Admin report: https://pixelforge-production-fmuiu5.laravel.cloud/admin/report. Admin login: `admin@example.com`; ask the owner for the password.
+
 Laravel 13 monolith, Vue 3 + TypeScript pages through Inertia, Postgres, Pest. Built from the official Laravel Vue starter kit.
 
 ## What it does
