@@ -84,3 +84,28 @@ it('counts only the user\'s own unfinished generations', function () {
         ->get(route('generations.create'))
         ->assertInertia(fn (Assert $page) => $page->where('activeCount', 2));
 });
+
+it('sends the current balance and unfinished count with each price refresh', function () {
+    cachePixelforgePricing();
+    $user = User::factory()->withCredits()->create();
+    $running = Generation::factory()->for($user)->held()->create();
+
+    $this->actingAs($user)
+        ->get(route('generations.create'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('balance.exact', '4.913675000')
+            ->where('activeCount', 1));
+
+    // The running generation fails while the page is open: its hold comes back.
+    $running->update(['status' => 'failed', 'completed_at' => now()]);
+    $running->creditEntries()->create(['user_id' => $user->id, 'type' => 'release', 'amount_nano' => EXAMPLE_ESTIMATE]);
+
+    $this->actingAs($user)
+        ->get(route('generations.create', ['characters' => 10]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->reloadOnly(['estimate', 'balance', 'activeCount'], fn (Assert $reload) => $reload
+                ->where('balance.exact', '5.000000000')
+                ->where('activeCount', 0)
+                ->has('estimate')
+                ->missing('options')));
+});

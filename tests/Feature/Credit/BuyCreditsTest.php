@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Credit;
 
+use App\Actions\Credit\BuyCredits;
 use App\Enums\CreditEntryType;
 use App\Models\CreditEntry;
 use App\Models\User;
@@ -66,13 +67,20 @@ it('adds a pack for each new purchase id', function () {
     expect($user->availableBalance()->exact())->toBe('10.000000000');
 });
 
-it('gives nothing to another user who replays a purchase id', function () {
+it('refuses, without a success toast, another user who replays a purchase id', function () {
     $buyer = User::factory()->create();
     $other = User::factory()->create();
     $purchaseId = (string) Str::uuid();
 
-    buy($buyer, ['purchase_id' => $purchaseId]);
-    buy($other, ['purchase_id' => $purchaseId]);
+    // Directly, so the buyer's own toast is not left in the test session.
+    app(BuyCredits::class)->handle($buyer, $purchaseId);
+
+    test()->from(route('generations.create'));
+
+    buy($other, ['purchase_id' => $purchaseId])
+        ->assertRedirect(route('generations.create'))
+        ->assertSessionHasErrors(['purchase_id' => 'This purchase could not be completed. Please try again.'])
+        ->assertInertiaFlashMissing('toast');
 
     expect($buyer->availableBalance()->exact())->toBe('5.000000000')
         ->and($other->availableBalance()->exact())->toBe('0.000000000');

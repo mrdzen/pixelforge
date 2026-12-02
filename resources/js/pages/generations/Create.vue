@@ -66,7 +66,9 @@ const refreshEstimate = useDebounceFn(() => {
     }
 
     router.reload({
-        only: ['estimate'],
+        // The balance and the unfinished count change while the page is open (a hold
+        // released, a generation finished); the submit button depends on both.
+        only: ['estimate', 'balance', 'activeCount'],
         data: {
             size: form.size,
             quality: form.quality,
@@ -99,12 +101,13 @@ const notEnoughCredits = computed(
         props.estimate !== null &&
         isLessThan(props.balance, props.estimate.max),
 );
-// Buying credits changes the balance: a "Not enough credits" error from the last
-// submission no longer applies.
-watch(
-    () => props.balance.exact,
-    () => form.clearErrors('prompt'),
-);
+// After buying credits, a "Not enough credits" error from the last submission no
+// longer applies. Any other prompt error (length, limit, prices) stays.
+function clearCreditsError(): void {
+    if (form.errors.prompt?.startsWith('Not enough credits')) {
+        form.clearErrors('prompt');
+    }
+}
 
 const canSubmit = computed(
     () =>
@@ -160,7 +163,7 @@ function submit(): void {
             description="Describe the image you want. You pay Pixelforge's exact cost plus 25%."
         />
 
-        <CreditBalance :balance="balance" />
+        <CreditBalance :balance="balance" @purchased="clearCreditsError" />
 
         <form class="space-y-6" @submit.prevent="submit">
             <div class="grid gap-2">

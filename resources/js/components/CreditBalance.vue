@@ -11,6 +11,10 @@ defineProps<{
     balance: Amount;
 }>();
 
+const emit = defineEmits<{
+    purchased: [];
+}>();
+
 // One id per purchase: a double click or a resent request repeats the same id, which
 // the server adds only once. A new id is made only after a purchase went through.
 const form = useForm({ purchase_id: uuid() });
@@ -20,7 +24,12 @@ function buy(): void {
         preserveScroll: true,
         // Keep the rest of the page (a prompt being typed) as it is.
         preserveState: true,
-        onSuccess: () => (form.purchase_id = uuid()),
+        onSuccess: () => {
+            form.purchase_id = uuid();
+            emit('purchased');
+        },
+        // A refused id (already used elsewhere) would be refused again: take a new one.
+        onError: () => (form.purchase_id = uuid()),
     });
 }
 </script>
